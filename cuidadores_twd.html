@@ -53,6 +53,45 @@
       100% { opacity: 1; transform: translateY(0) scale(1); }
     }
     .veli-pop { animation: veliPopIn 0.28s cubic-bezier(.22,1,.36,1) forwards; }
+    .pet-peek-wrap { position: relative; padding-left: 50px; }
+    .pet-peek-card { position: relative; z-index: 10; }
+    .pet-peek-photo {
+      position: absolute;
+      left: 0;
+      top: 8px;
+      bottom: 8px;
+      width: 100px;
+      z-index: 5;
+      border-radius: 18px;
+      overflow: hidden;
+      cursor: pointer;
+      box-shadow: -3px 5px 14px rgba(0, 0, 0, 0.16);
+      border: 2px solid rgba(200, 30, 30, 0.55);
+      transition: transform 0.30s cubic-bezier(0.22, 1, 0.36, 1),
+                  width 0.30s cubic-bezier(0.22, 1, 0.36, 1),
+                  height 0.30s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.30s ease;
+    }
+    .pet-peek-photo .peek-caption {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      padding: 10px 8px 8px;
+      background: linear-gradient(to top, rgba(0,0,0,0.90) 45%, rgba(0,0,0,0));
+      color: #fff;
+      opacity: 0;
+      transition: opacity 0.20s ease;
+      pointer-events: none;
+    }
+    .pet-peek-photo.is-open {
+      z-index: 45;
+      top: 2px;
+      bottom: auto;
+      width: 210px;
+      height: 220px;
+      transform: translateX(48px);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.38);
+      border-color: #C81E1E;
+    }
+    .pet-peek-photo.is-open .peek-caption { opacity: 1; pointer-events: auto; }
   </style>
 </head>
 <body class="bg-[#F7F7F8] dark:bg-[#0F0F11] text-zinc-900 dark:text-zinc-100 min-h-screen pb-24 transition-colors duration-200">
@@ -211,6 +250,7 @@
 
   <!-- INPUT CÁMARA DIRECTA EN 1 TOQUE (OPCIÓN A) -->
   <input id="directCamInput" type="file" accept="image/*" capture="environment" class="hidden">
+  <input id="directVidInput" type="file" accept="video/*" capture="environment" class="hidden">
 
   <!-- BOLITA FLOTANTE DE SESIÓN ACTIVA -->
   <button id="floatingTimerPill" type="button" class="hidden fixed bottom-20 right-3.5 z-40 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full shadow-2xl border-2 border-white dark:border-zinc-900 px-3.5 py-2.5 flex items-center gap-2 transition-all active:scale-95">
@@ -265,11 +305,13 @@
 
       <div class="space-y-2">
         <div class="text-xs font-bold text-zinc-700 dark:text-zinc-300">Fotos o videos (hasta 3)</div>
-        <div class="grid grid-cols-2 gap-2">
-          <label for="endSessCam" class="cursor-pointer bg-zinc-900 dark:bg-zinc-800 text-white font-bold py-2.5 px-3 rounded-xl text-xs text-center">📷 Tomar Foto/Vid</label>
-          <label for="endSessFiles" class="cursor-pointer bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-700 font-bold py-2.5 px-3 rounded-xl text-xs text-center">🖼️ Subir de galería</label>
+        <div class="grid grid-cols-3 gap-1.5">
+          <label for="endSessCam" class="cursor-pointer bg-zinc-900 dark:bg-zinc-800 text-white font-bold py-2.5 px-2 rounded-xl text-[11px] text-center">📷 Foto</label>
+          <label for="endSessVid" class="cursor-pointer bg-red-700 text-white font-bold py-2.5 px-2 rounded-xl text-[11px] text-center">🎥 Video</label>
+          <label for="endSessFiles" class="cursor-pointer bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-700 font-bold py-2.5 px-2 rounded-xl text-[11px] text-center">🖼️ Galería</label>
         </div>
-        <input id="endSessCam" type="file" accept="image/*,video/*" capture="environment" class="hidden">
+        <input id="endSessCam" type="file" accept="image/*" capture="environment" class="hidden">
+        <input id="endSessVid" type="file" accept="video/*" capture="environment" class="hidden">
         <input id="endSessFiles" type="file" accept="image/*,video/*" multiple class="hidden">
         <div id="endSessPreviewGrid" class="hidden flex flex-wrap gap-2 pt-1"></div>
         <div id="endSessFilesInfo" class="hidden text-xs text-emerald-700 dark:text-emerald-400 font-semibold bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 rounded-xl"></div>
@@ -439,10 +481,17 @@
         </label>
       </div>
       <div class="space-y-2">
-        <div class="text-xs font-semibold text-zinc-600 dark:text-zinc-400">Selfie obligatoria en vivo (solo cámara)</div>
-        <label for="asistSelfie" class="block cursor-pointer bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-800 text-white font-bold py-2.5 rounded-xl text-xs text-center">🤳 Tomar selfie con uniforme y cuadro de Hunter</label>
+        <div class="text-xs font-semibold text-zinc-600 dark:text-zinc-400">Selfie obligatoria en vivo (cámara frontal)</div>
+        <button id="btnOpenSelfieCam" type="button" class="w-full bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-800 text-white font-bold py-2.5 rounded-xl text-xs text-center">🤳 Abrir cámara frontal (uniforme + Hunter)</button>
+        <div id="selfieLiveWrap" class="hidden space-y-2">
+          <video id="selfieVideo" autoplay playsinline muted class="w-full h-48 object-cover rounded-2xl bg-black scale-x-[-1] border border-zinc-300 dark:border-zinc-700"></video>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnCancelSelfieCam" type="button" class="bg-zinc-200 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 font-bold py-2 rounded-xl text-xs">Cancelar</button>
+            <button id="btnSnapSelfie" type="button" class="bg-red-700 text-white font-extrabold py-2 rounded-xl text-xs">📸 Capturar selfie</button>
+          </div>
+        </div>
         <input id="asistSelfie" type="file" accept="image/*" capture="user" class="hidden">
-        <img id="asistPreview" alt="Selfie" class="hidden w-20 h-20 object-cover rounded-xl border border-zinc-300 dark:border-zinc-700">
+        <img id="asistPreview" alt="Selfie" class="hidden w-24 h-24 object-cover rounded-2xl border-2 border-emerald-500 mx-auto">
       </div>
       <button id="btnGuardarAsist" type="button" class="w-full bg-red-700 hover:bg-red-800 text-white font-extrabold py-3 rounded-xl text-sm shadow-sm">Confirmar marca ✅</button>
     </div>
@@ -1284,12 +1333,13 @@
 
           <div class="grid grid-cols-3 gap-2">${actBtns}</div>
 
-          <div class="grid grid-cols-5 gap-1.5">
+          <div class="grid grid-cols-6 gap-1.5">
             <button type="button" title="Sirvo comida" data-act="Sirvo comida" data-ev="${d.evId}" class="quick-act-btn bg-zinc-100 dark:bg-zinc-800 py-2.5 rounded-xl text-base font-bold">🍽️</button>
             <button type="button" title="Tomó agua" data-act="Tomó agua" data-ev="${d.evId}" class="quick-act-btn bg-zinc-100 dark:bg-zinc-800 py-2.5 rounded-xl text-base font-bold">🥛</button>
             <button type="button" title="Hizo pipí" data-act="Hizo pipí" data-ev="${d.evId}" class="quick-act-btn bg-zinc-100 dark:bg-zinc-800 py-2.5 rounded-xl text-base font-bold">🚽</button>
             <button type="button" title="Hizo pupú" data-act="Hizo pupu" data-ev="${d.evId}" class="quick-act-btn bg-zinc-100 dark:bg-zinc-800 py-2.5 rounded-xl text-base font-bold">💩</button>
-            <button type="button" title="Cámara directa" data-dcam="${d.evId}" class="direct-cam-btn bg-amber-100 dark:bg-amber-950/60 text-amber-950 dark:text-amber-200 py-2.5 rounded-xl text-xs font-extrabold">📸${camBadge}</button>
+            <button type="button" title="Foto directa" data-dcam="${d.evId}" class="direct-cam-btn bg-amber-100 dark:bg-amber-950/60 text-amber-950 dark:text-amber-200 py-2.5 rounded-xl text-xs font-extrabold">📸${camBadge}</button>
+            <button type="button" title="Grabar video" data-dvid="${d.evId}" class="direct-vid-btn bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-200 py-2.5 rounded-xl text-xs font-extrabold">🎥</button>
           </div>
 
           <button type="button" data-end-one="${d.evId}" class="end-one-btn w-full bg-red-700 hover:bg-red-800 text-white font-extrabold py-3 rounded-2xl text-xs shadow-sm">
@@ -1390,12 +1440,18 @@
         ? `<img src="${d.fotoUrl}" alt="${d.nombre}" class="w-full h-full object-cover" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"><div style="display:none;background:${d.avatarBg}" class="w-full h-full flex-col items-center justify-center text-white"><span class="text-2xl font-black">${inicial}</span></div>`
         : `<div style="background:${d.avatarBg}" class="w-full h-full flex flex-col items-center justify-center text-white"><span class="text-2xl font-black">${inicial}</span></div>`;
 
-      return `<div id="card-${d.evId}" data-swipe-ev="${d.evId}" class="swipe-card relative overflow-hidden rounded-2xl w-full max-w-md mx-auto">
+      return `<div id="card-${d.evId}" data-swipe-ev="${d.evId}" class="swipe-card relative overflow-visible rounded-2xl w-full max-w-md mx-auto">
         <div class="swipe-bg-left pointer-events-none absolute inset-0 rounded-2xl bg-sky-600 text-white font-extrabold text-xs flex items-center pl-5 opacity-0 transition-opacity">📝 Novedad</div>
         <div class="swipe-bg-right pointer-events-none absolute inset-0 rounded-2xl bg-emerald-600 text-white font-extrabold text-xs flex items-center justify-end pr-5 opacity-0 transition-opacity">💵 Pago</div>
-        <div class="swipe-inner relative flex items-center justify-center w-full transition-transform duration-150">
-          <button type="button" data-profile="${d.evId}" title="Ver ficha de ${d.nombre}" class="open-profile-btn relative z-0 -mr-4 w-[96px] h-[96px] sm:w-[104px] sm:h-[104px] shrink-0 rounded-2xl overflow-hidden border-2 border-zinc-300 dark:border-zinc-700 shadow-sm active:scale-95 transition-transform">${photoInner}</button>
-          <article class="relative z-10 flex-1 min-w-0 bg-white dark:bg-zinc-900 rounded-2xl px-3 py-2.5 shadow-md border border-zinc-200 dark:border-zinc-800 space-y-1.5">
+        <div class="swipe-inner pet-peek-wrap relative w-full transition-transform duration-150">
+          <div class="pet-peek-photo" title="Toca para ver la foto de ${d.nombre}">
+            ${photoInner}
+            <div class="peek-caption space-y-1.5">
+              <div class="text-xs font-black leading-tight truncate">${d.nombre}</div>
+              <button type="button" data-profile="${d.evId}" class="open-profile-btn w-full bg-red-700 hover:bg-red-600 text-white font-extrabold py-1 px-2 rounded-xl text-[10px] shadow">🐾 Sobre mí</button>
+            </div>
+          </div>
+          <article class="pet-peek-card relative z-10 w-full min-w-0 bg-white dark:bg-zinc-900 rounded-2xl px-3 py-2.5 shadow-md border border-zinc-200 dark:border-zinc-800 space-y-1.5">
             <div class="flex items-center justify-between gap-1.5">
               <h3 class="text-sm font-extrabold text-zinc-900 dark:text-white truncate">${d.nombre}</h3>
               <div class="flex items-center gap-1 shrink-0">
@@ -1436,7 +1492,8 @@
       dog.alerta80Enviada = false;
       if (!dog.cuidadorId) dog.cuidadorId = currentUser.id;
       const tipo = defaultTipo || (activeSessions.length >= 1 ? "Socialización Canina" : "Paseo");
-      dog.estadoDetalle = tipo;
+      dog.estadoDetalle = "Activo · " + tipo;
+      postToApi({ action: "estado_sesion", evId: dog.evId, estadoDetalle: dog.estadoDetalle });
       activeSessions.push({ evId, petName: dog.nombre, tipo, startMs: Date.now(), photos: [] });
       focusMinimized = false;
       markActivityNow();
@@ -1472,6 +1529,7 @@
       $("endSessNota").value = "";
       $("endSessErr").classList.add("hidden");
       $("endSessCam").value = "";
+      if ($("endSessVid")) $("endSessVid").value = "";
       $("endSessFiles").value = "";
       $("endSessQuickWrap").classList.toggle("hidden", mode === "novedad");
       document.querySelectorAll(".end-quick-btn").forEach((b) => b.classList.remove("ring-2", "ring-emerald-500", "bg-emerald-50", "dark:bg-emerald-950/40"));
@@ -1824,6 +1882,19 @@
       $("btnClosePickAddDog").addEventListener("click", () => $("modalPickAddDog").classList.add("hidden"));
 
       // Cámara directa en 1 toque (Opción A)
+      $("directVidInput").addEventListener("change", async (e) => {
+        const f = e.target.files && e.target.files[0];
+        e.target.value = "";
+        const sess = activeSessions.find((x) => x.evId === directCamTargetEvId);
+        if (!f || !sess) return;
+        const c = await compressImageFile(f, 1080);
+        if (c) {
+          sess.photos.push(c);
+          markActivityNow();
+          renderFocusMode();
+          showToast(`🎥 Video guardado en la sesión de ${sess.petName}`);
+        }
+      });
       $("directCamInput").addEventListener("change", async (e) => {
         const f = e.target.files && e.target.files[0];
         if (!f || !directCamTargetEvId) return;
@@ -1855,6 +1926,7 @@
         renderEndSessPreviews();
       }
       $("endSessCam").addEventListener("change", (e) => handleEndFiles(e.target.files));
+      if ($("endSessVid")) $("endSessVid").addEventListener("change", (e) => handleEndFiles(e.target.files));
       $("endSessFiles").addEventListener("change", (e) => handleEndFiles(e.target.files));
       $("btnVoiceDictate").addEventListener("click", () => {
         const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1994,17 +2066,62 @@
           $("wrapSalidaExtra").classList.toggle("hidden", asistType !== "salida");
         });
       });
-      $("asistSelfie").addEventListener("change", (e) => {
+      let selfieStream = null;
+      let selfieCapturedB64 = "";
+      function stopSelfieCam() {
+        if (selfieStream) {
+          try { selfieStream.getTracks().forEach((t) => t.stop()); } catch (e) {}
+          selfieStream = null;
+        }
+        $("selfieLiveWrap").classList.add("hidden");
+      }
+      $("btnCloseAsist").addEventListener("click", stopSelfieCam);
+      $("btnCancelSelfieCam").addEventListener("click", stopSelfieCam);
+      $("btnOpenSelfieCam").addEventListener("click", async () => {
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          try {
+            selfieStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: "user" } }, audio: false })
+              .catch(() => navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false }));
+            $("selfieVideo").srcObject = selfieStream;
+            $("selfieLiveWrap").classList.remove("hidden");
+            return;
+          } catch (e) {}
+        }
+        $("asistSelfie").click();
+      });
+      $("btnSnapSelfie").addEventListener("click", () => {
+        const vid = $("selfieVideo");
+        if (!vid || !vid.videoWidth) return;
+        const c = document.createElement("canvas");
+        const sc = Math.min(1, 720 / Math.max(vid.videoWidth, vid.videoHeight));
+        c.width = Math.round(vid.videoWidth * sc);
+        c.height = Math.round(vid.videoHeight * sc);
+        const ctx = c.getContext("2d");
+        ctx.translate(c.width, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(vid, 0, 0, c.width, c.height);
+        selfieCapturedB64 = c.toDataURL("image/jpeg", 0.8);
+        $("asistPreview").src = selfieCapturedB64;
+        $("asistPreview").classList.remove("hidden");
+        stopSelfieCam();
+      });
+      $("asistSelfie").addEventListener("change", async (e) => {
         const f = e.target.files && e.target.files[0];
         if (!f) return;
-        $("asistPreview").src = URL.createObjectURL(f);
-        $("asistPreview").classList.remove("hidden");
+        const c = await compressImageFile(f, 720);
+        if (c) {
+          selfieCapturedB64 = c.data;
+          $("asistPreview").src = selfieCapturedB64;
+          $("asistPreview").classList.remove("hidden");
+        }
       });
       $("btnGuardarAsist").addEventListener("click", async () => {
+        stopSelfieCam();
         captureSilentGps();
         $("modalAsistencia").classList.add("hidden");
         const sf = $("asistSelfie").files && $("asistSelfie").files[0];
-        const comp = sf ? await compressImageFile(sf, 720) : null;
+        const comp = selfieCapturedB64 ? { data: selfieCapturedB64 } : (sf ? await compressImageFile(sf, 720) : null);
+        selfieCapturedB64 = "";
         if (asistType === "entrada") {
           hasClockedInToday = true;
           shiftEndedDogs = false;
@@ -2171,13 +2288,15 @@
         if (pickB) {
           const s = activeSessions.find((x) => x.evId === pickB.dataset.ev);
           const d = DOGS.find((x) => x.evId === pickB.dataset.ev);
-          if (s) { s.tipo = pickB.dataset.pickSess; if (d) d.estadoDetalle = s.tipo; markActivityNow(); renderFocusMode(); }
+          if (s) { s.tipo = pickB.dataset.pickSess; if (d) { d.estadoDetalle = "Activo · " + s.tipo; postToApi({ action: "estado_sesion", evId: d.evId, estadoDetalle: d.estadoDetalle }); } markActivityNow(); renderFocusMode(); }
           return;
         }
         const endOneB = e.target.closest(".end-one-btn");
         if (endOneB) { openEndModal("end_one", endOneB.dataset.endOne); return; }
         const dcamB = e.target.closest(".direct-cam-btn");
         if (dcamB) { directCamTargetEvId = dcamB.dataset.dcam; $("directCamInput").click(); return; }
+        const dvidB = e.target.closest(".direct-vid-btn");
+        if (dvidB) { directCamTargetEvId = dvidB.dataset.dvid; $("directVidInput").click(); return; }
         const ciB = e.target.closest(".open-ci-btn");
         if (ciB) { openCheckInModal(ciB.dataset.openCi, ciB.dataset.arrival === "1"); return; }
         const cdB = e.target.closest(".close-day-btn");
@@ -2214,7 +2333,21 @@
           return;
         }
         const profB = e.target.closest(".open-profile-btn");
-        if (profB) { openPetProfile(profB.dataset.profile); return; }
+        if (profB) {
+          e.stopPropagation();
+          document.querySelectorAll(".pet-peek-photo.is-open").forEach((el) => el.classList.remove("is-open"));
+          openPetProfile(profB.dataset.profile);
+          return;
+        }
+        const peekEl = e.target.closest(".pet-peek-photo");
+        if (peekEl) {
+          const wasOpen = peekEl.classList.contains("is-open");
+          document.querySelectorAll(".pet-peek-photo.is-open").forEach((el) => el.classList.remove("is-open"));
+          if (!wasOpen) peekEl.classList.add("is-open");
+          return;
+        }
+        const profB_unused = null;
+        if (profB_unused) { return; }
         const assignB = e.target.closest(".assign-btn");
         if (assignB) {
           const d = DOGS.find((x) => x.evId === assignB.dataset.assign);
