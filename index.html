@@ -41,6 +41,10 @@
           <label for="pPin" class="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1">Clave personal (PIN)</label>
           <input id="pPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" class="w-full border border-zinc-300 dark:border-zinc-700 rounded-xl px-3 py-2.5 text-center tracking-[0.5em] text-base font-black bg-zinc-50 dark:bg-zinc-800">
         </div>
+        <label class="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300 font-semibold cursor-pointer select-none pt-0.5">
+          <input id="pRemember" type="checkbox" checked class="w-4 h-4 rounded accent-red-700">
+          <span>Recordarme en este dispositivo</span>
+        </label>
         <div id="pPinSetupWrap" class="hidden space-y-2.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 rounded-2xl p-3">
           <div class="text-[11px] font-extrabold text-amber-900 dark:text-amber-300">🔑 Primera vez: crea tu clave personal</div>
           <div>
@@ -106,6 +110,8 @@
   (function () {
     const API_URL = "https://script.google.com/macros/s/AKfycbwT_KthBXhF_gOeSLJAffc8Jq_LyLOkfAwc2TXRFEED2IT6-2ylG5xSodWzOdt0CEsG_w/exec";
     const SESSION_KEY = "twd_portal_session_v1";
+    const PERSIST_SESSION_KEY = "twd_portal_remember_v1";
+    const LAST_WORKER_KEY = "twd_last_worker_id";
 
     
     function buildStaffLabelMap(list) {
@@ -134,7 +140,7 @@
       return out;
     }
 
-    const DEFAULT_STAFF = [{"id": "19975967", "nombre": "Luis Alejandro Moreno Castillo", "nombres": "Luis Alejandro", "apellidos": "Moreno Castillo", "cargo": "Propietario", "pin": "5967", "roles": ["atencion", "cuidador", "paseador", "traslados"]}, {"id": "27893727", "nombre": "Robert Enrique Varela Leon", "nombres": "Robert Enrique", "apellidos": "Varela Leon", "cargo": "Adiestrador Canino", "pin": "3727", "roles": ["cuidador"]}, {"id": "29928645", "nombre": "Jesus Guerrero", "nombres": "Jesus", "apellidos": "Guerrero", "cargo": "Paseador Canino", "pin": "8645", "roles": ["paseador"]}, {"id": "5639085", "nombre": "Miryam Márquez", "nombres": "Miryam", "apellidos": "Márquez", "cargo": "Peluquera Canina", "pin": "9085", "roles": ["cuidador"]}, {"id": "33254209", "nombre": "Fiorella Valeria Baggieri Calderón", "nombres": "Fiorella Valeria", "apellidos": "Baggieri Calderón", "cargo": "Cuidador Canino", "pin": "4209", "roles": ["cuidador"]}, {"id": "33254125", "nombre": "Cristofer José Ayala Morales", "nombres": "Cristofer José", "apellidos": "Ayala Morales", "cargo": "Cuidador Canino", "pin": "4125", "roles": ["cuidador"]}, {"id": "33367990", "nombre": "Brillit Carolina Niño Rodriguez", "nombres": "Brillit Carolina", "apellidos": "Niño Rodriguez", "cargo": "Cuidador Canino", "pin": "7990", "roles": ["cuidador"]}, {"id": "31800922", "nombre": "Camila Michelle Mora Colmenares", "nombres": "Camila Michelle", "apellidos": "Mora Colmenares", "cargo": "Cuidador Canino", "pin": "0922", "roles": ["cuidador"]}, {"id": "30352515", "nombre": "Luis Alfonso Morales Acosta", "nombres": "Luis Alfonso", "apellidos": "Morales Acosta", "cargo": "Cuidador Canino Nocturno", "pin": "2515", "roles": ["cuidador"]}, {"id": "32737128", "nombre": "Elizabeth Andreina Ceballos Varela", "nombres": "Elizabeth Andreina", "apellidos": "Ceballos Varela", "cargo": "Cuidador Canino", "pin": "7128", "roles": ["cuidador"]}, {"id": "29734890", "nombre": "Ruth Esther Angarita Sanabria", "nombres": "Ruth Esther", "apellidos": "Angarita Sanabria", "cargo": "Cuidador Canino", "pin": "4890", "roles": ["cuidador"]}, {"id": "32888528", "nombre": "Alexandra Sánchez", "nombres": "Alexandra", "apellidos": "Sánchez", "cargo": "Cuidador Canino", "pin": "8528", "roles": ["cuidador"]}, {"id": "32611011", "nombre": "Kelvin Rojas", "nombres": "Kelvin", "apellidos": "Rojas", "cargo": "Cuidador Canino Nocturno", "pin": "1011", "roles": ["cuidador"]}, {"id": "32458427", "nombre": "Atahualpa Vargas", "nombres": "Atahualpa", "apellidos": "Vargas", "cargo": "Cuidador Canino", "pin": "8427", "roles": ["cuidador"]}, {"id": "33368115", "nombre": "Mariana Delgado", "nombres": "Mariana", "apellidos": "Delgado", "cargo": "Cuidador Canino", "pin": "8115", "roles": ["cuidador"]}, {"id": "32932731", "nombre": "Valeria Sánchez", "nombres": "Valeria", "apellidos": "Sánchez", "cargo": "Cuidador Canino", "pin": "2731", "roles": ["cuidador"]}, {"id": "33852003", "nombre": "Alejandro Orozco", "nombres": "Alejandro", "apellidos": "Orozco", "cargo": "Cuidador", "pin": "2003", "roles": ["cuidador"]}, {"id": "32793283", "nombre": "Jose Alejandro Morales Acosta", "nombres": "Jose Alejandro", "apellidos": "Morales Acosta", "cargo": "Transportista", "pin": "3283", "roles": ["traslados"]}, {"id": "31432122", "nombre": "Mayton Yexied Suárez Rey", "nombres": "Mayton Yexied", "apellidos": "Suárez Rey", "cargo": "Cuidador Canino", "pin": "2122", "roles": ["cuidador"]}];
+    const DEFAULT_STAFF = [{"id": "19975967", "nombre": "Luis Alejandro Moreno Castillo", "nombres": "Luis Alejandro", "apellidos": "Moreno Castillo", "cargo": "Propietario", "pin": "5967", "roles": ["atencion", "cuidador", "paseador", "traslados"]}, {"id": "27893727", "nombre": "Robert Enrique Varela Leon", "nombres": "Robert Enrique", "apellidos": "Varela Leon", "cargo": "Adiestrador Canino", "pin": "3727", "roles": ["cuidador"]}, {"id": "29928645", "nombre": "Jesus Guerrero", "nombres": "Jesus", "apellidos": "Guerrero", "cargo": "Paseador Canino", "pin": "8645", "roles": ["paseador"]}, {"id": "5639085", "nombre": "Miryam Márquez", "nombres": "Miryam", "apellidos": "Márquez", "cargo": "Peluquera Canina", "pin": "9085", "roles": ["cuidador"]}, {"id": "33254209", "nombre": "Fiorella Valeria Baggieri Calderón", "nombres": "Fiorella Valeria", "apellidos": "Baggieri Calderón", "cargo": "Cuidador Canino", "pin": "4209", "roles": ["cuidador"]}, {"id": "33254125", "nombre": "Cristofer José Ayala Morales", "nombres": "Cristofer José", "apellidos": "Ayala Morales", "cargo": "Cuidador Canino", "pin": "4125", "roles": ["cuidador"]}, {"id": "33367990", "nombre": "Brillit Carolina Niño Rodriguez", "nombres": "Brillit Carolina", "apellidos": "Niño Rodriguez", "cargo": "Cuidador Canino", "pin": "7990", "roles": ["cuidador"]}, {"id": "31800922", "nombre": "Camila Michelle Mora Colmenares", "nombres": "Camila Michelle", "apellidos": "Mora Colmenares", "cargo": "Cuidador Canino", "pin": "0922", "roles": ["cuidador"]}, {"id": "30352515", "nombre": "Luis Alfonso Morales Acosta", "nombres": "Luis Alfonso", "apellidos": "Morales Acosta", "cargo": "Cuidador Canino Nocturno", "pin": "2515", "roles": ["cuidador"]}, {"id": "32737128", "nombre": "Elizabeth Andreina Ceballos Varela", "nombres": "Elizabeth Andreina", "apellidos": "Ceballos Varela", "cargo": "Cuidador Canino", "pin": "7128", "roles": ["cuidador"]}, {"id": "29734890", "nombre": "Ruth Esther Angarita Sanabria", "nombres": "Ruth Esther", "apellidos": "Angarita Sanabria", "cargo": "Cuidador Canino", "pin": "4890", "roles": ["cuidador"]}, {"id": "32888528", "nombre": "Alexandra Sánchez", "nombres": "Alexandra", "apellidos": "Sánchez", "cargo": "Cuidador Canino", "pin": "8528", "roles": ["cuidador"]}, {"id": "32611011", "nombre": "Kelvin Rojas", "nombres": "Kelvin", "apellidos": "Rojas", "cargo": "Cuidador Canino Nocturno", "pin": "1011", "roles": ["cuidador"]}, {"id": "32458427", "nombre": "Atahualpa Vargas", "nombres": "Atahualpa", "apellidos": "Vargas", "cargo": "Cuidador Canino", "pin": "8427", "roles": ["cuidador"]}, {"id": "33368115", "nombre": "Mariana Delgado", "nombres": "Mariana", "apellidos": "Delgado", "cargo": "Cuidador Canino", "pin": "8115", "roles": ["cuidador"]}, {"id": "32932731", "nombre": "Valeria Sánchez", "nombres": "Valeria", "apellidos": "Sánchez", "cargo": "Cuidador Canino", "pin": "2731", "roles": ["atencion", "cuidador"]}, {"id": "33852003", "nombre": "Alejandro Orozco", "nombres": "Alejandro", "apellidos": "Orozco", "cargo": "Cuidador", "pin": "2003", "roles": ["cuidador"]}, {"id": "32793283", "nombre": "Jose Alejandro Morales Acosta", "nombres": "Jose Alejandro", "apellidos": "Morales Acosta", "cargo": "Transportista", "pin": "3283", "roles": ["traslados"]}, {"id": "31432122", "nombre": "Mayton Yexied Suárez Rey", "nombres": "Mayton Yexied", "apellidos": "Suárez Rey", "cargo": "Cuidador Canino", "pin": "2122", "roles": ["cuidador"]}];
 
     const MODULES = {
       cuidador: {
@@ -188,18 +194,32 @@
     }
 
     function saveSession(user) {
-      try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(user)); } catch (e) {}
+      try {
+        const str = JSON.stringify(user);
+        sessionStorage.setItem(SESSION_KEY, str);
+        if (user && user.id) localStorage.setItem(LAST_WORKER_KEY, String(user.id));
+        if ($("pRemember") && $("pRemember").checked) {
+          localStorage.setItem(PERSIST_SESSION_KEY, str);
+        } else {
+          localStorage.removeItem(PERSIST_SESSION_KEY);
+        }
+      } catch (e) {}
     }
 
     function loadSession() {
       try {
-        const raw = sessionStorage.getItem(SESSION_KEY);
-        return raw ? JSON.parse(raw) : null;
+        const raw = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(PERSIST_SESSION_KEY);
+        if (!raw) return null;
+        sessionStorage.setItem(SESSION_KEY, raw);
+        return JSON.parse(raw);
       } catch (e) { return null; }
     }
 
     function clearSession() {
-      try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+      try {
+        sessionStorage.removeItem(SESSION_KEY);
+        localStorage.removeItem(PERSIST_SESSION_KEY);
+      } catch (e) {}
     }
 
     function openModule(roleKey) {
@@ -268,6 +288,12 @@
       const sLblMap = buildStaffLabelMap(staffList);
       const sorted = [...staffList].sort((a, b) => (sLblMap[String(a.id)] || a.nombre).localeCompare(sLblMap[String(b.id)] || b.nombre, "es"));
       $("pStaff").innerHTML = sorted.map((s) => `<option value="${s.id}">${sLblMap[String(s.id)] || s.nombre}</option>`).join("");
+      try {
+        const lastId = localStorage.getItem(LAST_WORKER_KEY);
+        if (lastId && sorted.some((s) => String(s.id) === String(lastId))) {
+          $("pStaff").value = String(lastId);
+        }
+      } catch (e) {}
     }
 
     (function init() {
@@ -313,6 +339,7 @@
 
       $("pStaff").addEventListener("change", async () => {
         const wid = $("pStaff").value;
+        try { if (wid) localStorage.setItem(LAST_WORKER_KEY, String(wid)); } catch (e) {}
         if (!wid || !navigator.onLine || (window.location.protocol !== "http:" && window.location.protocol !== "https:")) return;
         try {
           const res = await fetch(`${API_URL}?action=check_worker_pin&workerId=${encodeURIComponent(wid)}`);

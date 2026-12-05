@@ -817,6 +817,36 @@
     let restTickInt = null;
 
     let hasClockedInToday = false;
+    function getAsistStateKey(wid) {
+      const d = new Date();
+      const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      return `twd_asist_state_${wid}_${ymd}`;
+    }
+    function saveAttendanceState() {
+      if (!currentUser || !currentUser.id) return;
+      try {
+        localStorage.setItem(getAsistStateKey(currentUser.id), JSON.stringify({
+          hasClockedInToday, onWorkerBreak, breakStartMs, breakAllowedMin, shiftEndedDogs, shiftConvocadaHHMM
+        }));
+      } catch (e) {}
+    }
+    function loadAttendanceState(wid) {
+      hasClockedInToday = false;
+      onWorkerBreak = false;
+      breakStartMs = 0;
+      shiftEndedDogs = false;
+      try {
+        const raw = localStorage.getItem(getAsistStateKey(wid));
+        if (!raw) return;
+        const st = JSON.parse(raw);
+        hasClockedInToday = !!st.hasClockedInToday;
+        onWorkerBreak = !!st.onWorkerBreak;
+        breakStartMs = Number(st.breakStartMs || 0);
+        if (st.breakAllowedMin) breakAllowedMin = Number(st.breakAllowedMin);
+        shiftEndedDogs = !!st.shiftEndedDogs;
+        if (st.shiftConvocadaHHMM) shiftConvocadaHHMM = st.shiftConvocadaHHMM;
+      } catch (e) {}
+    }
     let lastNotifAtMs = Date.now();
     let inactivityAlertShown = false;
     let inactivityCount = 0;
@@ -1362,9 +1392,29 @@
         const data = await res.json();
         if (data && data.ok) {
           if (data.workerStats) WORKER_STATS = data.workerStats;
+          if (data.attendanceToday && currentUser && data.attendanceToday[String(currentUser.id)]) {
+            const att = data.attendanceToday[String(currentUser.id)];
+            if (att.clockedIn) {
+              hasClockedInToday = true;
+              shiftEndedDogs = !!att.shiftEnded;
+              onWorkerBreak = !!att.onBreak;
+              if (att.horaConvocada) shiftConvocadaHHMM = att.horaConvocada;
+              saveAttendanceState();
+              if ($("modalAsistencia") && !shiftEndedDogs) $("modalAsistencia").classList.add("hidden");
+              if (onWorkerBreak && $("workerBreakBanner")) $("workerBreakBanner").classList.remove("hidden");
+            }
+          }
           if (data.petNameMap) Object.assign(PET_NAME_MAP, data.petNameMap);
           if (Array.isArray(data.dogs) && data.dogs.length > 0) {
-            DOGS = data.dogs;
+            let m80Cache = {};
+            try {
+              const d0 = new Date();
+              m80Cache = JSON.parse(localStorage.getItem(`twd_alert80_${d0.getFullYear()}-${d0.getMonth()+1}-${d0.getDate()}`) || "{}");
+            } catch (e80) {}
+            DOGS = data.dogs.map((x) => {
+              if (x.restMin >= 80 && m80Cache[String(x.evId)]) x.alerta80Enviada = true;
+              return x;
+            });
             try { localStorage.setItem(DOGS_CACHE_KEY, JSON.stringify(data.dogs)); } catch (e) {}
           }
           if (currentUser) renderAll();
@@ -1446,6 +1496,13 @@
         const isDaytimeWindow = hrNow >= 7 && hrNow < 21;
         if (isDaytimeWindow && d.restMin >= VELI_RULES.REST_PENALTY_MIN && !d.alerta80Enviada) {
           d.alerta80Enviada = true;
+            try {
+              const d0 = new Date();
+              const k80 = `twd_alert80_${d0.getFullYear()}-${d0.getMonth()+1}-${d0.getDate()}`;
+              const m80 = JSON.parse(localStorage.getItem(k80) || "{}");
+              m80[String(d.evId)] = Date.now();
+              localStorage.setItem(k80, JSON.stringify(m80));
+            } catch (e80) {}
           const nowStr = nowHHMM();
           ownerAlerts.unshift(`🔥 ${d.nombre} alcanzó ${d.restMin} min en descanso · ${getStaffName(d.cuidadorId)} · ${nowStr}`);
           postToApi({ action: "alerta_80min", evId: d.evId, petId: d.petId, petName: d.nombre, restMin: d.restMin, workerId: d.cuidadorId || "", workerName: getStaffName(d.cuidadorId) });
@@ -2398,8 +2455,10 @@
       $("loginScreen").classList.add("hidden");
       $("appScreen").classList.remove("hidden");
       loadInactivityCount();
+      loadAttendanceState(staffObj.id);
+      if (onWorkerBreak && $("workerBreakBanner")) $("workerBreakBanner").classList.remove("hidden");
+      else if ($("workerBreakBanner")) $("workerBreakBanner").classList.add("hidden");
       initOneSignalPush(staffObj.id);
-      shiftEndedDogs = false;
       captureSilentGps();
       if (restTickInt) clearInterval(restTickInt);
       restTickInt = setInterval(() => {
@@ -2473,7 +2532,7 @@
       updateXpUi();
       renderAll();
       markActivityNow();
-      if (!hasClockedInToday) openAttendanceAlert("entrada");
+      if (!hasClockedInToday && !shiftEndedDogs) openAttendanceAlert("entrada");
     }
 
     (function init() {
@@ -2494,7 +2553,7 @@
         loginAs(s);
       });      $("offlineSyncBadge").addEventListener("click", () => { if (navigator.onLine) flushOfflineQueue(); else showToast("Sin internet: se subirá automático al volver la señal"); });
       updateOfflineBadge();
-      $("btnLogout").addEventListener("click", () => {
+      $("btnLogout").addEventListener("click", () => { try { sessionStorage.removeItem("twd_portal_session_v1"); localStorage.removeItem("twd_portal_remember_v1"); } catch (e) {}
         if (restTickInt) clearInterval(restTickInt);
         if (sessionTickInt) { clearInterval(sessionTickInt); sessionTickInt = null; }
         activeSessions = [];
@@ -2920,6 +2979,7 @@
           $("workerBreakBanner").classList.add("hidden");
           showToast("🏁 Salida registrada. ¡Excelente trabajo hoy!");
         }
+        saveAttendanceState();
         markActivityNow();
         postToApi({ action: "asistencia", workerId: currentUser.id, tipo: asistType, coords: silentCoords, horaConvocada: $("asistHoraConv").value, horaFinPerros: $("asistHoraFinPerros").value, hizoMant: $("asistMant").checked, selfieBase64: comp ? comp.data : "", limpiezaFotos: limpBatch });
       });

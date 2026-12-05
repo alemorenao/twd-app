@@ -1200,7 +1200,7 @@
         }
         $("loginError").classList.add("hidden");
         loginDriver(d);
-      });      $("btnLogout").addEventListener("click", () => {
+      });      $("btnLogout").addEventListener("click", () => { try { sessionStorage.removeItem("twd_portal_session_v1"); localStorage.removeItem("twd_portal_remember_v1"); } catch (e) {}
         $("appScreen").classList.add("hidden");
         $("loginScreen").classList.remove("hidden");
         $("loginPin").value = "";

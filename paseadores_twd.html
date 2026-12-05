@@ -1422,7 +1422,7 @@
         }
         $("loginError").classList.add("hidden");
         loginWalker(w);
-      });      $("btnLogout").addEventListener("click", () => {
+      });      $("btnLogout").addEventListener("click", () => { try { sessionStorage.removeItem("twd_portal_session_v1"); localStorage.removeItem("twd_portal_remember_v1"); } catch (e) {}
         stopGpsWatch();
         if (walkTickInt) { clearInterval(walkTickInt); walkTickInt = null; }
         $("appScreen").classList.add("hidden");

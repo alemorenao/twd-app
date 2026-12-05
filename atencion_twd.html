@@ -2012,7 +2012,7 @@
         try { localStorage.setItem("twd_dark_mode", dark ? "1" : "0"); } catch (e) {}
       });
       $("btnRefresh").addEventListener("click", () => { showToast("🔄 Actualizando..."); syncAtencionLive(selectedDate); });
-      $("btnLogout").addEventListener("click", () => {
+      $("btnLogout").addEventListener("click", () => { try { sessionStorage.removeItem("twd_portal_session_v1"); localStorage.removeItem("twd_portal_remember_v1"); } catch (e) {}
         try { localStorage.removeItem(PORTAL_SESSION_KEY); } catch (e) {}
         $("appScreen").classList.add("hidden");
         $("loginScreen").classList.remove("hidden");
