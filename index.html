@@ -61,14 +61,6 @@
         <p id="pErr" class="hidden text-xs font-semibold text-red-600 text-center"></p>
         <button id="btnPortalLogin" type="button" class="w-full bg-red-700 hover:bg-red-800 active:scale-[0.99] transition text-white font-extrabold py-3 rounded-xl text-sm shadow-md">Ingresar</button>
         <button id="btnTogglePinSetup" type="button" class="w-full text-xs font-bold text-red-700 dark:text-red-400 hover:underline py-1">🔑 Primera vez / Crear o cambiar mi clave</button>
-        <div class="pt-1 border-t border-zinc-100 dark:border-zinc-800 space-y-1.5">
-          <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-400 text-center">Accesos rápidos de prueba</div>
-          <div class="grid grid-cols-3 gap-1.5">
-            <button type="button" data-demo-id="27387354" class="demo-role-btn bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 text-zinc-800 dark:text-zinc-200 font-bold py-2 rounded-xl text-[11px]">Todos (Luis)</button>
-            <button type="button" data-demo-id="32888528" class="demo-role-btn bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 text-zinc-800 dark:text-zinc-200 font-bold py-2 rounded-xl text-[11px]">Cuidador</button>
-            <button type="button" data-demo-id="32793283" class="demo-role-btn bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 text-zinc-800 dark:text-zinc-200 font-bold py-2 rounded-xl text-[11px]">Chofer/Pas.</button>
-          </div>
-        </div>
       </div>
     </div>
   </div>
@@ -382,13 +374,6 @@
           return;
         }
         enterPortal(r.user, true);
-      });
-
-      document.querySelectorAll(".demo-role-btn").forEach((b) => {
-        b.addEventListener("click", () => {
-          const u = staffList.find((x) => x.id === b.dataset.demoId);
-          if (u) enterPortal(u, false);
-        });
       });
 
       document.addEventListener("click", (e) => {

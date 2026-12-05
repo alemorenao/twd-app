@@ -91,7 +91,6 @@
         </div>
         <p id="loginError" class="hidden text-xs font-semibold text-red-600 text-center"></p>
         <button id="btnLogin" type="button" class="w-full bg-red-700 hover:bg-red-800 active:scale-[0.99] transition text-white font-extrabold py-3 rounded-xl text-sm shadow-md">Ingresar a ruta</button>
-        <button id="btnDemoLogin" type="button" class="w-full bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 font-bold py-2.5 rounded-xl text-xs">Entrar en modo Demo rápido</button>
       </div>
     </div>
   </div>
@@ -1201,9 +1200,7 @@
         }
         $("loginError").classList.add("hidden");
         loginDriver(d);
-      });
-      $("btnDemoLogin").addEventListener("click", () => loginDriver(DRIVERS[0]));
-      $("btnLogout").addEventListener("click", () => {
+      });      $("btnLogout").addEventListener("click", () => {
         $("appScreen").classList.add("hidden");
         $("loginScreen").classList.remove("hidden");
         $("loginPin").value = "";
