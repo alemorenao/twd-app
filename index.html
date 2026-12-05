@@ -37,12 +37,30 @@
           <label for="pStaff" class="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1">Trabajador</label>
           <select id="pStaff" class="w-full border border-zinc-300 dark:border-zinc-700 rounded-xl px-3 py-2.5 text-sm font-semibold bg-zinc-50 dark:bg-zinc-800"></select>
         </div>
-        <div>
-          <label for="pPin" class="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1">PIN personal</label>
+        <div id="pPinNormalWrap">
+          <label for="pPin" class="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1">Clave personal (PIN)</label>
           <input id="pPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" class="w-full border border-zinc-300 dark:border-zinc-700 rounded-xl px-3 py-2.5 text-center tracking-[0.5em] text-base font-black bg-zinc-50 dark:bg-zinc-800">
+        </div>
+        <div id="pPinSetupWrap" class="hidden space-y-2.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 rounded-2xl p-3">
+          <div class="text-[11px] font-extrabold text-amber-900 dark:text-amber-300">🔑 Primera vez: crea tu clave personal</div>
+          <div>
+            <label for="pCedulaConfirm" class="block text-[11px] font-bold text-zinc-600 dark:text-zinc-300 mb-0.5">Confirma tu número de cédula</label>
+            <input id="pCedulaConfirm" type="text" inputmode="numeric" placeholder="Ej. 19975967" class="w-full border border-zinc-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs font-bold bg-white dark:bg-zinc-900">
+          </div>
+          <div class="grid grid-cols-2 gap-2 items-end">
+            <div>
+              <label for="pNewPin1" class="block text-[11px] font-bold text-zinc-600 dark:text-zinc-300 mb-1 truncate">Nueva clave (4+ díg.)</label>
+              <input id="pNewPin1" type="password" inputmode="numeric" maxlength="6" placeholder="••••" class="w-full h-10 border border-zinc-300 dark:border-zinc-700 rounded-xl px-2.5 text-center text-sm font-black bg-white dark:bg-zinc-900">
+            </div>
+            <div>
+              <label for="pNewPin2" class="block text-[11px] font-bold text-zinc-600 dark:text-zinc-300 mb-1 truncate">Repite tu clave</label>
+              <input id="pNewPin2" type="password" inputmode="numeric" maxlength="6" placeholder="••••" class="w-full h-10 border border-zinc-300 dark:border-zinc-700 rounded-xl px-2.5 text-center text-sm font-black bg-white dark:bg-zinc-900">
+            </div>
+          </div>
         </div>
         <p id="pErr" class="hidden text-xs font-semibold text-red-600 text-center"></p>
         <button id="btnPortalLogin" type="button" class="w-full bg-red-700 hover:bg-red-800 active:scale-[0.99] transition text-white font-extrabold py-3 rounded-xl text-sm shadow-md">Ingresar</button>
+        <button id="btnTogglePinSetup" type="button" class="w-full text-xs font-bold text-red-700 dark:text-red-400 hover:underline py-1">🔑 Primera vez / Crear o cambiar mi clave</button>
         <div class="pt-1 border-t border-zinc-100 dark:border-zinc-800 space-y-1.5">
           <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-400 text-center">Accesos rápidos de prueba</div>
           <div class="grid grid-cols-3 gap-1.5">
@@ -97,13 +115,34 @@
     const API_URL = "https://script.google.com/macros/s/AKfycbwT_KthBXhF_gOeSLJAffc8Jq_LyLOkfAwc2TXRFEED2IT6-2ylG5xSodWzOdt0CEsG_w/exec";
     const SESSION_KEY = "twd_portal_session_v1";
 
-    const DEFAULT_STAFF = [
-      { id: "27387354", nombre: "Luis Alejandro Moreno", pin: "7354", roles: ["cuidador", "paseador", "traslados"] },
-      { id: "32793283", nombre: "José Alejandro Morales", pin: "3283", roles: ["traslados", "paseador"] },
-      { id: "32888528", nombre: "Alexandra Sánchez", pin: "8528", roles: ["cuidador"] },
-      { id: "33254209", nombre: "Fiorella Baggieri", pin: "4209", roles: ["cuidador"] },
-      { id: "30352515", nombre: "Luis Alfonso Morales", pin: "2515", roles: ["cuidador", "paseador"] }
-    ];
+    
+    function buildStaffLabelMap(list) {
+      const c1 = {}, c12 = {}, out = {};
+      const parsed = (list || []).map((s) => {
+        const nomParts = (s.nombres || s.nombre || "").trim().split(/\s+/).filter(Boolean);
+        const apeParts = (s.apellidos || "").trim().split(/\s+/).filter(Boolean);
+        const n1 = nomParts[0] || "Staff";
+        const n2 = nomParts[1] || "";
+        const a1 = apeParts[0] || (nomParts.length > 2 ? nomParts[2] : "");
+        const k1 = n1.toLowerCase();
+        const k12 = (n1 + " " + n2).trim().toLowerCase();
+        c1[k1] = (c1[k1] || 0) + 1;
+        c12[k12] = (c12[k12] || 0) + 1;
+        return { id: String(s.id), n1, n2, a1, k1, k12 };
+      });
+      parsed.forEach((p) => {
+        let lbl = p.n1;
+        if (c1[p.k1] > 1) {
+          if (p.n2 && c12[p.k12] === 1) lbl = `${p.n1} ${p.n2}`;
+          else if (p.a1) lbl = `${p.n1} ${p.a1}`;
+          else if (p.n2) lbl = `${p.n1} ${p.n2}`;
+        }
+        out[p.id] = lbl;
+      });
+      return out;
+    }
+
+    const DEFAULT_STAFF = [{"id": "19975967", "nombre": "Luis Alejandro Moreno Castillo", "nombres": "Luis Alejandro", "apellidos": "Moreno Castillo", "cargo": "Propietario", "pin": "5967", "roles": ["atencion", "cuidador", "paseador", "traslados"]}, {"id": "27893727", "nombre": "Robert Enrique Varela Leon", "nombres": "Robert Enrique", "apellidos": "Varela Leon", "cargo": "Adiestrador Canino", "pin": "3727", "roles": ["cuidador"]}, {"id": "29928645", "nombre": "Jesus Guerrero", "nombres": "Jesus", "apellidos": "Guerrero", "cargo": "Paseador Canino", "pin": "8645", "roles": ["paseador"]}, {"id": "5639085", "nombre": "Miryam Márquez", "nombres": "Miryam", "apellidos": "Márquez", "cargo": "Peluquera Canina", "pin": "9085", "roles": ["cuidador"]}, {"id": "33254209", "nombre": "Fiorella Valeria Baggieri Calderón", "nombres": "Fiorella Valeria", "apellidos": "Baggieri Calderón", "cargo": "Cuidador Canino", "pin": "4209", "roles": ["cuidador"]}, {"id": "33254125", "nombre": "Cristofer José Ayala Morales", "nombres": "Cristofer José", "apellidos": "Ayala Morales", "cargo": "Cuidador Canino", "pin": "4125", "roles": ["cuidador"]}, {"id": "33367990", "nombre": "Brillit Carolina Niño Rodriguez", "nombres": "Brillit Carolina", "apellidos": "Niño Rodriguez", "cargo": "Cuidador Canino", "pin": "7990", "roles": ["cuidador"]}, {"id": "31800922", "nombre": "Camila Michelle Mora Colmenares", "nombres": "Camila Michelle", "apellidos": "Mora Colmenares", "cargo": "Cuidador Canino", "pin": "0922", "roles": ["cuidador"]}, {"id": "30352515", "nombre": "Luis Alfonso Morales Acosta", "nombres": "Luis Alfonso", "apellidos": "Morales Acosta", "cargo": "Cuidador Canino Nocturno", "pin": "2515", "roles": ["cuidador"]}, {"id": "32737128", "nombre": "Elizabeth Andreina Ceballos Varela", "nombres": "Elizabeth Andreina", "apellidos": "Ceballos Varela", "cargo": "Cuidador Canino", "pin": "7128", "roles": ["cuidador"]}, {"id": "29734890", "nombre": "Ruth Esther Angarita Sanabria", "nombres": "Ruth Esther", "apellidos": "Angarita Sanabria", "cargo": "Cuidador Canino", "pin": "4890", "roles": ["cuidador"]}, {"id": "32888528", "nombre": "Alexandra Sánchez", "nombres": "Alexandra", "apellidos": "Sánchez", "cargo": "Cuidador Canino", "pin": "8528", "roles": ["cuidador"]}, {"id": "32611011", "nombre": "Kelvin Rojas", "nombres": "Kelvin", "apellidos": "Rojas", "cargo": "Cuidador Canino Nocturno", "pin": "1011", "roles": ["cuidador"]}, {"id": "32458427", "nombre": "Atahualpa Vargas", "nombres": "Atahualpa", "apellidos": "Vargas", "cargo": "Cuidador Canino", "pin": "8427", "roles": ["cuidador"]}, {"id": "33368115", "nombre": "Mariana Delgado", "nombres": "Mariana", "apellidos": "Delgado", "cargo": "Cuidador Canino", "pin": "8115", "roles": ["cuidador"]}, {"id": "32932731", "nombre": "Valeria Sánchez", "nombres": "Valeria", "apellidos": "Sánchez", "cargo": "Cuidador Canino", "pin": "2731", "roles": ["cuidador"]}, {"id": "33852003", "nombre": "Alejandro Orozco", "nombres": "Alejandro", "apellidos": "Orozco", "cargo": "Cuidador", "pin": "2003", "roles": ["cuidador"]}, {"id": "32793283", "nombre": "Jose Alejandro Morales Acosta", "nombres": "Jose Alejandro", "apellidos": "Morales Acosta", "cargo": "Transportista", "pin": "3283", "roles": ["traslados"]}, {"id": "31432122", "nombre": "Mayton Yexied Suárez Rey", "nombres": "Mayton Yexied", "apellidos": "Suárez Rey", "cargo": "Cuidador Canino", "pin": "2122", "roles": ["cuidador"]}];
 
     const MODULES = {
       cuidador: {
@@ -121,6 +160,14 @@
         href: "./paseadores_twd.html",
         accent: "border-amber-200 dark:border-amber-900/70 bg-amber-50/50 dark:bg-amber-950/20",
         pill: "bg-amber-500 text-zinc-950"
+      },
+      atencion: {
+        title: "Atención al Cliente",
+        desc: "Agenda, cotizador oficial, cobranzas, notificaciones y enlaces al álbum.",
+        icon: "🎧",
+        href: "./atencion_twd.html",
+        accent: "border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/50 dark:bg-emerald-950/20",
+        pill: "bg-emerald-600 text-white"
       },
       traslados: {
         title: "Traslados (Van)",
@@ -188,7 +235,8 @@
       }
       $("portalLogin").classList.add("hidden");
       $("portalHome").classList.remove("hidden");
-      $("pUserName").textContent = user.nombre;
+      const uLblMap = buildStaffLabelMap(staffList);
+      $("pUserName").textContent = uLblMap[String(user.id)] || user.nombre;
       $("pRoleHint").textContent = roles.length === 1
         ? "Tienes 1 módulo autorizado (en producción entrarás directo a él)."
         : `Tienes ${roles.length} módulos autorizados. Cambia de rol cuando lo necesites.`;
@@ -225,7 +273,9 @@
     }
 
     function renderStaffSelect() {
-      $("pStaff").innerHTML = staffList.map((s) => `<option value="${s.id}">${s.nombre}</option>`).join("");
+      const sLblMap = buildStaffLabelMap(staffList);
+      const sorted = [...staffList].sort((a, b) => (sLblMap[String(a.id)] || a.nombre).localeCompare(sLblMap[String(b.id)] || b.nombre, "es"));
+      $("pStaff").innerHTML = sorted.map((s) => `<option value="${s.id}">${sLblMap[String(s.id)] || s.nombre}</option>`).join("");
     }
 
     (function init() {
@@ -244,18 +294,90 @@
         $("pPin").value = "";
       });
 
+      let isPinSetupMode = false;
+      function setPinSetupMode(flag) {
+        isPinSetupMode = !!flag;
+        $("pPinSetupWrap").classList.toggle("hidden", !isPinSetupMode);
+        $("pPinNormalWrap").classList.toggle("hidden", isPinSetupMode);
+        $("btnPortalLogin").textContent = isPinSetupMode ? "Guardar clave e ingresar ✅" : "Ingresar";
+        $("btnTogglePinSetup").textContent = isPinSetupMode ? "← Ya tengo clave, volver" : "🔑 Primera vez / Crear o cambiar mi clave";
+        $("pErr").classList.add("hidden");
+      }
+      $("btnTogglePinSetup").addEventListener("click", () => setPinSetupMode(!isPinSetupMode));
+      
+      if (navigator.onLine && (window.location.protocol === "http:" || window.location.protocol === "https:")) {
+        fetch(API_URL + "?action=cuidadores_init").then((r) => r.json()).then((d) => {
+          if (d && d.ok && Array.isArray(d.staff) && d.staff.length) {
+            staffList = d.staff.map((x) => {
+              const ex = staffList.find((y) => String(y.id) === String(x.id));
+              return Object.assign({}, ex || {}, x);
+            });
+            const curVal = $("pStaff").value;
+            renderStaffSelect();
+            if (curVal) $("pStaff").value = curVal;
+          }
+        }).catch(() => {});
+      }
+
+      $("pStaff").addEventListener("change", async () => {
+        const wid = $("pStaff").value;
+        if (!wid || !navigator.onLine || (window.location.protocol !== "http:" && window.location.protocol !== "https:")) return;
+        try {
+          const res = await fetch(`${API_URL}?action=check_worker_pin&workerId=${encodeURIComponent(wid)}`);
+          const d = await res.json();
+          if (d && d.ok && d.needsPinSetup) setPinSetupMode(true);
+        } catch (e) {}
+      });
+
       $("btnPortalLogin").addEventListener("click", async () => {
         const wid = $("pStaff").value;
+        if (isPinSetupMode) {
+          const ced = $("pCedulaConfirm").value.trim();
+          const p1 = $("pNewPin1").value.trim();
+          const p2 = $("pNewPin2").value.trim();
+          if (!ced) { $("pErr").textContent = "Ingresa tu número de cédula para verificar tu identidad."; $("pErr").classList.remove("hidden"); return; }
+          if (p1.length < 4) { $("pErr").textContent = "La nueva clave debe tener al menos 4 dígitos."; $("pErr").classList.remove("hidden"); return; }
+          if (p1 !== p2) { $("pErr").textContent = "Las claves no coinciden."; $("pErr").classList.remove("hidden"); return; }
+          $("pErr").classList.add("hidden");
+          $("btnPortalLogin").disabled = true;
+          $("btnPortalLogin").textContent = "Guardando clave...";
+          let r = null;
+          if (navigator.onLine && (window.location.protocol === "http:" || window.location.protocol === "https:")) {
+            try {
+              const res = await fetch(API_URL, {
+                method: "POST",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify({ action: "set_pin_portal", workerId: wid, cedulaConfirm: ced, newPin: p1 })
+              });
+              r = await res.json();
+            } catch (e) { r = { ok: false, error: "Error de conexión" }; }
+          } else {
+            const localW = staffList.find((x) => x.id === wid);
+            const digits = wid.replace(/\D/g, "");
+            if (localW && (ced === digits || ced === digits.slice(-4))) r = { ok: true, user: localW };
+            else r = { ok: false, error: "Cédula no coincide." };
+          }
+          $("btnPortalLogin").disabled = false;
+          $("btnPortalLogin").textContent = "Guardar clave e ingresar ✅";
+          if (!r || !r.ok || !r.user) {
+            $("pErr").textContent = (r && r.error) || "No se pudo guardar la clave.";
+            $("pErr").classList.remove("hidden");
+            return;
+          }
+          enterPortal(r.user, true);
+          return;
+        }
+
         const pin = $("pPin").value.trim();
-        if (!pin) { $("pErr").textContent = "Ingresa tu PIN personal."; $("pErr").classList.remove("hidden"); return; }
+        if (!pin) { $("pErr").textContent = "Ingresa tu clave personal."; $("pErr").classList.remove("hidden"); return; }
         $("pErr").classList.add("hidden");
         $("btnPortalLogin").disabled = true;
         $("btnPortalLogin").textContent = "Verificando...";
         const r = await doServerAuth(wid, pin);
         $("btnPortalLogin").disabled = false;
         $("btnPortalLogin").textContent = "Ingresar";
-        if (!r.ok) {
-          $("pErr").textContent = r.error || "Acceso denegado.";
+        if (!r || !r.ok || !r.user) {
+          $("pErr").textContent = (r && r.error) || "Acceso denegado.";
           $("pErr").classList.remove("hidden");
           return;
         }

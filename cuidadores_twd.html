@@ -53,6 +53,7 @@
       100% { opacity: 1; transform: translateY(0) scale(1); }
     }
     .veli-pop { animation: veliPopIn 0.28s cubic-bezier(.22,1,.36,1) forwards; }
+    .swipe-card.is-peek-open, .pet-peek-wrap.is-peek-open { position: relative; z-index: 35 !important; }
     .pet-peek-wrap { position: relative; padding-left: 50px; }
     .pet-peek-card { position: relative; z-index: 10; }
     .pet-peek-photo {
@@ -82,7 +83,7 @@
       pointer-events: none;
     }
     .pet-peek-photo.is-open {
-      z-index: 45;
+      z-index: 38;
       top: 2px;
       bottom: auto;
       width: 210px;
@@ -91,6 +92,7 @@
       box-shadow: 0 18px 40px rgba(0, 0, 0, 0.38);
       border-color: #C81E1E;
     }
+    .pet-peek-photo.is-open.open-up { top: auto; bottom: 2px; }
     .pet-peek-photo.is-open .peek-caption { opacity: 1; pointer-events: auto; }
   </style>
 </head>
@@ -191,6 +193,14 @@
 
       <!-- PESTAÑA 1: MI TURNO -->
       <div id="tabViewTurno" class="space-y-3">
+        <!-- Banner en vivo de descanso del trabajador -->
+        <div id="workerBreakBanner" class="hidden bg-amber-50 dark:bg-amber-950/50 border-2 border-amber-400 dark:border-amber-700 rounded-2xl p-3 flex items-center justify-between gap-2 shadow-sm">
+          <div>
+            <div class="text-xs font-extrabold text-amber-950 dark:text-amber-200">☕ Estás en descanso (<span id="breakTierLabel">—</span>)</div>
+            <div class="text-[11px] font-semibold text-amber-800 dark:text-amber-300">Tiempo transcurrido: <strong id="breakElapsedTxt" class="tabular-nums">00:00</strong> · Reloj de inactividad pausado</div>
+          </div>
+          <button id="btnQuickBackBreak" type="button" class="bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-xs px-3 py-2 rounded-xl shrink-0">🔄 Volver</button>
+        </div>
         <section class="bg-white dark:bg-zinc-900 rounded-2xl p-3 shadow-sm border border-zinc-200 dark:border-zinc-800 space-y-2">
           <div class="flex items-center justify-between gap-2">
             <h2 class="text-[11px] font-extrabold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">⏱️ Descansos (máx. 80m)</h2>
@@ -222,27 +232,34 @@
 
       <!-- PESTAÑA 3: TODOS / POR LLEGAR -->
       <div id="tabViewTodos" class="hidden space-y-3">
-        <div class="grid grid-cols-3 gap-1.5 bg-white dark:bg-zinc-900 p-1.5 rounded-2xl shadow-sm border border-zinc-200 dark:border-zinc-800">
-          <button data-sub="todos" type="button" class="sub-filter-btn py-2 rounded-xl text-xs font-bold bg-zinc-900 dark:bg-red-700 text-white">Todos</button>
-          <button data-sub="activos" type="button" class="sub-filter-btn py-2 rounded-xl text-xs font-bold text-zinc-600 dark:text-zinc-400">Activos</button>
-          <button data-sub="llegar" type="button" class="sub-filter-btn py-2 rounded-xl text-xs font-bold text-zinc-600 dark:text-zinc-400">Por llegar</button>
+        <div class="grid grid-cols-4 gap-1 bg-white dark:bg-zinc-900 p-1.5 rounded-2xl shadow-sm border border-zinc-200 dark:border-zinc-800">
+          <button data-sub="todos" type="button" class="sub-filter-btn py-2 rounded-xl text-[11px] font-bold bg-zinc-900 dark:bg-red-700 text-white">Todos</button>
+          <button data-sub="activos" type="button" class="sub-filter-btn py-2 rounded-xl text-[11px] font-bold text-zinc-600 dark:text-zinc-400">Activos</button>
+          <button data-sub="llegar" type="button" class="sub-filter-btn py-2 rounded-xl text-[11px] font-bold text-zinc-600 dark:text-zinc-400">Por llegar</button>
+          <button data-sub="completados" type="button" class="sub-filter-btn py-2 rounded-xl text-[11px] font-bold text-zinc-600 dark:text-zinc-400">Complet.</button>
         </div>
         <section id="allDogsDeck" class="space-y-2.5"></section>
       </div>
+
+      <!-- PESTAÑA 4: REGLAMENTO, BONOS Y FALTAS -->
+      <div id="tabViewReglamento" class="hidden space-y-3 pb-4"></div>
     </main>
 
     <!-- BARRA INFERIOR FIJA -->
-    <nav id="bottomNav" class="fixed bottom-0 left-0 right-0 z-30 bg-white dark:bg-zinc-950 border-t border-zinc-200 dark:border-zinc-800 px-2 py-1.5 shadow-lg">
-      <div class="max-w-lg mx-auto grid grid-cols-3 gap-1">
+    <nav id="bottomNav" class="fixed bottom-0 left-0 right-0 z-20 bg-white dark:bg-zinc-950 border-t border-zinc-200 dark:border-zinc-800 px-1.5 py-1.5 shadow-lg">
+      <div class="max-w-lg mx-auto grid grid-cols-4 gap-1">
         <button data-nav="turno" type="button" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/40 font-bold">
-          <span class="text-lg leading-none">🐾</span><span class="text-[11px] mt-1">Mi Turno</span>
+          <span class="text-lg leading-none">🐾</span><span class="text-[10px] mt-1">Mi Turno</span>
         </button>
         <button data-nav="meds" type="button" class="nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl text-zinc-500 dark:text-zinc-400 font-semibold">
-          <span class="text-lg leading-none">🍽️</span><span class="text-[11px] mt-1">Comida / Meds</span>
-          <span id="navMedsBadge" class="hidden absolute top-1 right-6 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-extrabold flex items-center justify-center">0</span>
+          <span class="text-lg leading-none">🍽️</span><span class="text-[10px] mt-1">Comida/Meds</span>
+          <span id="navMedsBadge" class="hidden absolute top-1 right-3 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-extrabold flex items-center justify-center">0</span>
         </button>
         <button data-nav="todos" type="button" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-zinc-500 dark:text-zinc-400 font-semibold">
-          <span class="text-lg leading-none">📋</span><span class="text-[11px] mt-1">Todos</span>
+          <span class="text-lg leading-none">📋</span><span class="text-[10px] mt-1">Todos</span>
+        </button>
+        <button data-nav="reglamento" type="button" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-zinc-500 dark:text-zinc-400 font-semibold">
+          <span class="text-lg leading-none">🏆</span><span class="text-[10px] mt-1">Mi Bono</span>
         </button>
       </div>
     </nav>
@@ -261,6 +278,46 @@
       <div id="floatTimerName" class="text-[10px] font-bold text-emerald-100 max-w-[82px] truncate">Sesión</div>
     </div>
   </button>
+
+  <!-- ==================== MODAL SELECCIONAR TIPO DE SESIÓN AL INICIAR ==================== -->
+  <div id="modalPickSessType" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 w-full max-w-sm rounded-3xl p-5 space-y-3.5 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-red-700 dark:text-red-400">Iniciar sesión</div>
+          <h3 id="pickSessTitle" class="text-base font-black text-zinc-900 dark:text-white">¿Qué tipo de sesión planeas iniciar?</h3>
+        </div>
+        <button id="btnClosePickSessType" type="button" class="text-zinc-400 hover:text-zinc-700 font-bold text-lg px-2">✕</button>
+      </div>
+      <div id="pickSessLastPlan" class="hidden bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 rounded-2xl px-3 py-2 text-[11px] text-indigo-900 dark:text-indigo-200 font-semibold"></div>
+      <div class="space-y-2">
+        <button type="button" data-start-tipo="Paseo" class="start-sess-type-btn w-full bg-red-700 hover:bg-red-800 text-white rounded-2xl py-3 px-4 flex items-center justify-center gap-2 font-black text-sm shadow-sm active:scale-[0.98] transition">
+          <span class="text-xl leading-none">🚶</span><span>Paseo</span>
+        </button>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" data-start-tipo="Adiestramiento" class="start-sess-type-btn bg-zinc-50 dark:bg-zinc-800 hover:bg-zinc-100 border border-zinc-200 dark:border-zinc-700 rounded-2xl py-2.5 flex flex-col items-center gap-1 font-bold text-zinc-800 dark:text-zinc-100 active:scale-95 transition"><span class="text-lg leading-none">🎓</span><span class="text-[10px]">Adiestram.</span></button>
+          <button type="button" data-start-tipo="Juego Dirigido" class="start-sess-type-btn bg-zinc-50 dark:bg-zinc-800 hover:bg-zinc-100 border border-zinc-200 dark:border-zinc-700 rounded-2xl py-2.5 flex flex-col items-center gap-1 font-bold text-zinc-800 dark:text-zinc-100 active:scale-95 transition"><span class="text-lg leading-none">🎾</span><span class="text-[10px]">Juego</span></button>
+          <button type="button" data-start-tipo="Libertad Supervisada" class="start-sess-type-btn bg-zinc-50 dark:bg-zinc-800 hover:bg-zinc-100 border border-zinc-200 dark:border-zinc-700 rounded-2xl py-2.5 flex flex-col items-center gap-1 font-bold text-zinc-800 dark:text-zinc-100 active:scale-95 transition"><span class="text-lg leading-none">🌿</span><span class="text-[10px]">Libertad</span></button>
+          <button type="button" data-start-tipo="Socialización Canina" class="start-sess-type-btn bg-zinc-50 dark:bg-zinc-800 hover:bg-zinc-100 border border-zinc-200 dark:border-zinc-700 rounded-2xl py-2.5 flex flex-col items-center gap-1 font-bold text-zinc-800 dark:text-zinc-100 active:scale-95 transition"><span class="text-lg leading-none">🐕</span><span class="text-[10px]">Socializ.</span></button>
+          <button type="button" data-start-tipo="Caricias / Peinado" class="start-sess-type-btn bg-zinc-50 dark:bg-zinc-800 hover:bg-zinc-100 border border-zinc-200 dark:border-zinc-700 rounded-2xl py-2.5 flex flex-col items-center gap-1 font-bold text-zinc-800 dark:text-zinc-100 active:scale-95 transition"><span class="text-lg leading-none">💛</span><span class="text-[10px]">Caricias</span></button>
+          <button type="button" data-start-tipo="Piscina" class="start-sess-type-btn bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 border border-sky-200 dark:border-sky-800 rounded-2xl py-2.5 flex flex-col items-center gap-1 font-bold text-sky-900 dark:text-sky-200 active:scale-95 transition"><span class="text-lg leading-none">🏊</span><span class="text-[10px]">Piscina</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL CONFIRMAR CAMBIO DE SESIÓN ==================== -->
+  <div id="modalConfirmSwitchSess" class="hidden fixed inset-0 z-[65] bg-black/75 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 w-full max-w-xs rounded-3xl p-5 space-y-3.5 shadow-2xl text-center">
+      <div class="text-3xl">🔄</div>
+      <h3 class="text-sm font-black text-zinc-900 dark:text-white">¿Seguro que quieres cambiar de sesión?</h3>
+      <p id="confirmSwitchTxt" class="text-xs text-zinc-600 dark:text-zinc-300 leading-snug"></p>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button id="btnCancelSwitchSess" type="button" class="bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 font-bold py-2.5 rounded-xl text-xs">No, mantener</button>
+        <button id="btnOkSwitchSess" type="button" class="bg-red-700 text-white font-extrabold py-2.5 rounded-xl text-xs">Sí, cambiar</button>
+      </div>
+    </div>
+  </div>
 
   <!-- ==================== MODAL AÑADIR PERRO A SESIÓN ==================== -->
   <div id="modalPickAddDog" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
@@ -290,6 +347,68 @@
         <button type="button" data-end-act="Hizo pupu" class="end-quick-btn bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 py-2 rounded-xl text-xs font-bold flex flex-col items-center gap-0.5"><span class="text-base leading-none">💩</span><span>Pupú</span></button>
         <button type="button" data-end-act="Tomó agua" class="end-quick-btn bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 py-2 rounded-xl text-xs font-bold flex flex-col items-center gap-0.5"><span class="text-base leading-none">🥛</span><span>Agua</span></button>
         <button type="button" data-end-act="Sirvo comida" class="end-quick-btn bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 py-2 rounded-xl text-xs font-bold flex flex-col items-center gap-0.5"><span class="text-base leading-none">🍽️</span><span>Comida</span></button>
+      </div>
+
+      <!-- Bloque estructurado de Adiestramiento (solo visible si tipo === Adiestramiento) -->
+      <div id="endSessAdiestrBox" class="hidden space-y-3 bg-indigo-50/70 dark:bg-indigo-950/25 border border-indigo-200 dark:border-indigo-900 rounded-2xl p-3">
+        <div class="text-xs font-black text-indigo-900 dark:text-indigo-200">🎓 Bitácora de Adiestramiento</div>
+        <div id="adLastPlanBanner" class="hidden text-[11px] bg-white/90 dark:bg-zinc-900 border border-indigo-200 dark:border-indigo-800 rounded-xl px-2.5 py-1.5 text-indigo-900 dark:text-indigo-200"></div>
+
+        <div class="space-y-1">
+          <div class="text-[11px] font-bold text-zinc-700 dark:text-zinc-300">Lugar de la práctica</div>
+          <div id="adLugarChips" class="flex flex-wrap gap-1.5">
+            <button type="button" data-ad-lugar="Salón" class="ad-lugar-chip px-2.5 py-1 rounded-xl text-[11px] font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800">🏠 Salón</button>
+            <button type="button" data-ad-lugar="Exteriores" class="ad-lugar-chip px-2.5 py-1 rounded-xl text-[11px] font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800">🌳 Exteriores</button>
+            <button type="button" data-ad-lugar="Área Social" class="ad-lugar-chip px-2.5 py-1 rounded-xl text-[11px] font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800">🐾 Área Social</button>
+            <button type="button" data-ad-lugar="Calle / Paseo" class="ad-lugar-chip px-2.5 py-1 rounded-xl text-[11px] font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800">🚶 Calle</button>
+          </div>
+        </div>
+
+        <div class="space-y-1">
+          <div class="text-[11px] font-bold text-zinc-700 dark:text-zinc-300">Motivador utilizado</div>
+          <div id="adMotivChips" class="flex flex-wrap gap-1.5">
+            <button type="button" data-ad-motiv="Premios / Comida" class="ad-motiv-chip px-2.5 py-1 rounded-xl text-[11px] font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800">🍖 Premios</button>
+            <button type="button" data-ad-motiv="Juguete" class="ad-motiv-chip px-2.5 py-1 rounded-xl text-[11px] font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800">🎾 Juguete</button>
+            <button type="button" data-ad-motiv="Caricias / Voz" class="ad-motiv-chip px-2.5 py-1 rounded-xl text-[11px] font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800">💛 Caricias/Voz</button>
+            <button type="button" data-ad-motiv="Mixto" class="ad-motiv-chip px-2.5 py-1 rounded-xl text-[11px] font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800">🔄 Mixto</button>
+          </div>
+        </div>
+
+        <div class="space-y-1">
+          <div class="text-[11px] font-bold text-zinc-700 dark:text-zinc-300">Distracciones utilizadas</div>
+          <div id="adDistChips" class="flex flex-wrap gap-1.5 mb-1">
+            <button type="button" data-ad-dist="Baja (solo)" class="ad-dist-chip px-2.5 py-1 rounded-xl text-[11px] font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800">🟢 Baja</button>
+            <button type="button" data-ad-dist="Media" class="ad-dist-chip px-2.5 py-1 rounded-xl text-[11px] font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800">🟡 Media</button>
+            <button type="button" data-ad-dist="Alta" class="ad-dist-chip px-2.5 py-1 rounded-xl text-[11px] font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800">🔴 Alta</button>
+          </div>
+          <input id="adDistDetalle" type="text" placeholder="Ej. 2 perros cerca, pelota rodando, ruido de calle..." class="w-full border border-zinc-300 dark:border-zinc-700 rounded-xl px-2.5 py-1.5 text-xs bg-white dark:bg-zinc-900">
+        </div>
+
+        <div class="space-y-1">
+          <div class="text-[11px] font-bold text-zinc-700 dark:text-zinc-300">Comandos practicados</div>
+          <div id="adCmdChips" class="flex flex-wrap gap-1">
+            <button type="button" data-ad-cmd="Sentado" class="ad-cmd-chip px-2 py-1 rounded-xl text-[11px] font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800">Sentado</button>
+            <button type="button" data-ad-cmd="Quieto" class="ad-cmd-chip px-2 py-1 rounded-xl text-[11px] font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800">Quieto</button>
+            <button type="button" data-ad-cmd="Echado" class="ad-cmd-chip px-2 py-1 rounded-xl text-[11px] font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800">Echado</button>
+            <button type="button" data-ad-cmd="Arriba" class="ad-cmd-chip px-2 py-1 rounded-xl text-[11px] font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800">Arriba</button>
+            <button type="button" data-ad-cmd="Abajo" class="ad-cmd-chip px-2 py-1 rounded-xl text-[11px] font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800">Abajo</button>
+            <button type="button" data-ad-cmd="Llamado" class="ad-cmd-chip px-2 py-1 rounded-xl text-[11px] font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800">Llamado</button>
+            <button type="button" data-ad-cmd="Junto" class="ad-cmd-chip px-2 py-1 rounded-xl text-[11px] font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800">Junto</button>
+            <button type="button" data-ad-cmd="Soltar" class="ad-cmd-chip px-2 py-1 rounded-xl text-[11px] font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800">Soltar</button>
+            <button type="button" data-ad-cmd="Autocontrol" class="ad-cmd-chip px-2 py-1 rounded-xl text-[11px] font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800">Autocontrol</button>
+          </div>
+          <input id="adCmdExtra" type="text" placeholder="Otro comando practicado (opcional)..." class="w-full border border-zinc-300 dark:border-zinc-700 rounded-xl px-2.5 py-1.5 text-xs bg-white dark:bg-zinc-900 mt-1">
+        </div>
+
+        <div class="space-y-1">
+          <div class="text-[11px] font-bold text-zinc-700 dark:text-zinc-300">Resultado y plan para la siguiente sesión</div>
+          <div id="adResChips" class="flex flex-wrap gap-1.5 mb-1">
+            <button type="button" data-ad-res="En proceso" class="ad-res-chip px-2.5 py-1 rounded-xl text-[11px] font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800">⏳ En proceso</button>
+            <button type="button" data-ad-res="Con ayuda" class="ad-res-chip px-2.5 py-1 rounded-xl text-[11px] font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800">👍 Con ayuda</button>
+            <button type="button" data-ad-res="Dominado" class="ad-res-chip px-2.5 py-1 rounded-xl text-[11px] font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800">🌟 Dominado</button>
+          </div>
+          <input id="adNextPlan" type="text" placeholder="¿Qué haremos en la siguiente sesión? (ej. Quieto con más distancia)" class="w-full border border-zinc-300 dark:border-zinc-700 rounded-xl px-2.5 py-1.5 text-xs bg-white dark:bg-zinc-900">
+        </div>
       </div>
 
       <div class="space-y-2">
@@ -470,6 +589,22 @@
           <input id="asistHoraConv" type="time" value="13:00" class="w-full border border-zinc-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-sm bg-zinc-50 dark:bg-zinc-800">
         </div>
       </div>
+      <div id="wrapDescansoIni" class="hidden space-y-2.5 bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-2xl p-3">
+        <div>
+          <label class="block text-xs font-bold text-zinc-700 dark:text-zinc-200 mb-1" for="asistHorasCuidado">Horas de cuidado canino de tu turno (sin limpieza)</label>
+          <select id="asistHorasCuidado" class="w-full border border-zinc-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-sm font-semibold bg-white dark:bg-zinc-800">
+            <option value="3">2 a 4 horas → 10 min de descanso</option>
+            <option value="5">&gt; 4 a 6 horas → 20 min de descanso</option>
+            <option value="7">&gt; 6 a &lt; 8 horas → 30 min de descanso</option>
+            <option value="8" selected>8 horas o más → 60 min (1 hora)</option>
+          </select>
+          <p class="text-[10px] text-zinc-500 dark:text-zinc-400 mt-1">La limpieza (+30 min) cae fuera de este cálculo. Al volver no se te reasignarán automáticamente los mismos perros.</p>
+        </div>
+        <div id="wrapRelevoDescanso" class="hidden space-y-1">
+          <label class="block text-xs font-bold text-red-700 dark:text-red-400" for="asistRelevoSelect">🤝 Entrega tus perros activos antes de descansar (obligatorio)</label>
+          <select id="asistRelevoSelect" class="w-full border border-red-300 dark:border-red-800 rounded-xl px-3 py-2 text-sm font-semibold bg-white dark:bg-zinc-800"></select>
+        </div>
+      </div>
       <div id="wrapSalidaExtra" class="hidden space-y-2.5">
         <div>
           <label class="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1" for="asistHoraFinPerros">Hora fin con perros</label>
@@ -480,7 +615,7 @@
           <input id="asistMant" type="checkbox" checked class="w-5 h-5 accent-red-700">
         </label>
       </div>
-      <div class="space-y-2">
+      <div id="asistSelfieWrap" class="space-y-2">
         <div class="text-xs font-semibold text-zinc-600 dark:text-zinc-400">Selfie obligatoria en vivo (cámara frontal)</div>
         <button id="btnOpenSelfieCam" type="button" class="w-full bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-800 text-white font-bold py-2.5 rounded-xl text-xs text-center">🤳 Abrir cámara frontal (uniforme + Hunter)</button>
         <div id="selfieLiveWrap" class="hidden space-y-2">
@@ -493,6 +628,17 @@
         <input id="asistSelfie" type="file" accept="image/*" capture="user" class="hidden">
         <img id="asistPreview" alt="Selfie" class="hidden w-24 h-24 object-cover rounded-2xl border-2 border-emerald-500 mx-auto">
       </div>
+      <div id="asistLimpiezaWrap" class="hidden space-y-2 bg-zinc-50 dark:bg-zinc-800/70 border border-zinc-200 dark:border-zinc-700 rounded-2xl p-3">
+        <div class="text-xs font-bold text-zinc-700 dark:text-zinc-200">🧹 Fotos de prueba de limpieza (obligatorias si limpiaste)</div>
+        <div class="grid grid-cols-2 gap-2">
+          <label for="asistLimpCam" class="cursor-pointer bg-zinc-900 dark:bg-zinc-700 text-white font-bold py-2 rounded-xl text-[11px] text-center">📷 Tomar foto</label>
+          <label for="asistLimpGal" class="cursor-pointer bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 font-bold py-2 rounded-xl text-[11px] text-center">🖼️ Subir varias</label>
+        </div>
+        <input id="asistLimpCam" type="file" accept="image/*" capture="environment" class="hidden">
+        <input id="asistLimpGal" type="file" accept="image/*" multiple class="hidden">
+        <div id="asistLimpGrid" class="hidden flex flex-wrap gap-2 pt-1"></div>
+      </div>
+      <p id="asistErr" class="hidden text-xs font-semibold text-red-600 text-center"></p>
       <button id="btnGuardarAsist" type="button" class="w-full bg-red-700 hover:bg-red-800 text-white font-extrabold py-3 rounded-xl text-sm shadow-sm">Confirmar marca ✅</button>
     </div>
   </div>
@@ -575,8 +721,22 @@
         </div>
         <button id="btnClosePago" type="button" class="text-zinc-400 hover:text-zinc-700 font-bold text-lg px-2">✕</button>
       </div>
-      <div id="pagoRows" class="space-y-2"></div>
-      <button id="btnAddPagoRow" type="button" class="w-full bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 font-bold py-2 rounded-xl text-xs border border-dashed border-zinc-300 dark:border-zinc-700">+ Agregar otra moneda o método</button>
+            <div class="grid grid-cols-2 gap-1.5 bg-zinc-100 dark:bg-zinc-800 p-1 rounded-2xl">
+        <button id="btnModePago" type="button" class="py-1.5 rounded-xl text-xs font-extrabold bg-emerald-600 text-white">💵 Pago efectivo</button>
+        <button id="btnModeVuelto" type="button" class="py-1.5 rounded-xl text-xs font-bold text-zinc-600 dark:text-zinc-300">💸 Vuelto suelto</button>
+      </div>
+      <div id="wrapPagoRec" class="space-y-2">
+        <div class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">💵 Solo efectivo recibido (COP / USD / Bs)</div>
+        <div id="pagoRows" class="space-y-2"></div>
+              <button id="btnAddPagoRow" type="button" class="w-full bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 font-bold py-2 rounded-xl text-xs border border-dashed border-zinc-300 dark:border-zinc-700">+ Agregar otra divisa en efectivo</button>
+      </div>
+      <div class="bg-amber-50/80 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-900 rounded-2xl p-2.5 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold text-amber-900 dark:text-amber-300">💸 Vueltos entregados (solo efectivo)</span>
+          <button id="btnAddVueltoRow" type="button" class="bg-amber-500 text-zinc-950 font-extrabold px-2.5 py-1 rounded-xl text-[11px]">＋ Vuelto</button>
+        </div>
+        <div id="vueltoRows" class="space-y-1.5"></div>
+      </div>
       <div class="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 rounded-2xl px-3.5 py-2.5 flex items-center justify-between">
         <span class="text-xs font-bold text-emerald-900 dark:text-emerald-200">Total recibido:</span>
         <div class="text-right">
@@ -686,6 +846,66 @@
     }
     let silentCoords = "0.000000, 0.000000";
     let ownerAlerts = [];
+    let WORKER_STATS = {};
+    let onWorkerBreak = false;
+    let breakStartMs = 0;
+    let breakAllowedMin = 0;
+    let breakOverrunWarned = false;
+    let breakOverrunFaulted = false;
+    let shiftConvocadaHHMM = "";
+    let firstSessionCheckedToday = false;
+    let firstSessionStartedToday = false;
+
+    function getBreakAllowanceMin(canineHours) {
+      const h = Number(canineHours) || 0;
+      if (h >= 8) return 60;
+      if (h > 6) return 30;
+      if (h > 4) return 20;
+      if (h >= 2) return 10;
+      return 0;
+    }
+
+    function getNoPhotoMonthKey() {
+      const d = new Date();
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      return `twd_nophoto_${ym}_${currentUser ? currentUser.id : "anon"}`;
+    }
+    function getLocalNoPhotoCount() {
+      try { return parseInt(localStorage.getItem(getNoPhotoMonthKey()) || "0", 10) || 0; } catch (e) { return 0; }
+    }
+    function incLocalNoPhotoCount() {
+      const nxt = getEffectiveNoPhotoCount() + 1;
+      try { localStorage.setItem(getNoPhotoMonthKey(), String(nxt)); } catch (e) {}
+      if (currentUser && WORKER_STATS[currentUser.id]) WORKER_STATS[currentUser.id].cierresSinFotoMes = nxt;
+      return nxt;
+    }
+    function getEffectiveNoPhotoCount() {
+      const rem = (currentUser && WORKER_STATS[currentUser.id]) ? (WORKER_STATS[currentUser.id].cierresSinFotoMes || 0) : 0;
+      return Math.max(rem, getLocalNoPhotoCount());
+    }
+    function recordLocalFault(faultType, detalle, evId, petId, petName) {
+      if (!currentUser) return;
+      if (!WORKER_STATS[currentUser.id]) {
+        WORKER_STATS[currentUser.id] = { faltasQuincena: 0, faltasQuincenaAnterior: 0, cierresSinFotoMes: 0, inactividadHoy: 0, descuentoPct: 0, bono10Status: "activo", historial: [] };
+      }
+      const st = WORKER_STATS[currentUser.id];
+      const PENALTIES = [0, 5, 10, 20, 40, 80, 100];
+      st.faltasQuincena += 1;
+      st.descuentoPct = PENALTIES[Math.min(st.faltasQuincena, PENALTIES.length - 1)];
+      st.bono10Status = "perdido";
+      st.historial.unshift({ fechaHora: nowHHMM(), tipo: faultType, mascota: petName || "", detalle: detalle || "" });
+      postToApi({
+        action: "registrar_falta_auto",
+        faultType: faultType,
+        workerId: currentUser.id,
+        workerName: getShortStaffLabel(currentUser),
+        evId: evId || "",
+        petId: petId || "",
+        petName: petName || "",
+        countInShift: st.faltasQuincena,
+        motivo: detalle || ""
+      });
+    }
 
     let asistType = "entrada";
     let assignTargetEvId = null;
@@ -1141,9 +1361,13 @@
       try {
         const res = await fetch(API_URL + "?action=cuidadores_init");
         const data = await res.json();
-        if (data && data.ok && Array.isArray(data.dogs) && data.dogs.length > 0) {
-          DOGS = data.dogs;
-          try { localStorage.setItem(DOGS_CACHE_KEY, JSON.stringify(data.dogs)); } catch (e) {}
+        if (data && data.ok) {
+          if (data.workerStats) WORKER_STATS = data.workerStats;
+          if (data.petNameMap) Object.assign(PET_NAME_MAP, data.petNameMap);
+          if (Array.isArray(data.dogs) && data.dogs.length > 0) {
+            DOGS = data.dogs;
+            try { localStorage.setItem(DOGS_CACHE_KEY, JSON.stringify(data.dogs)); } catch (e) {}
+          }
           if (currentUser) renderAll();
         }
       } catch (e) {}
@@ -1218,15 +1442,24 @@
             showVeli("alert", `${d.nombre} lleva ${d.restMin} min en descanso. ¡Ve preparándolo para salir antes de los 80 min!`, "¡Voy ya!");
           }
         }
-        // 3) Exceso de 80 min -> penalización y Veli SOLO al cuidador asignado
-        if (d.restMin >= VELI_RULES.REST_PENALTY_MIN && !d.alerta80Enviada) {
+        // 3) Exceso de 80 min -> SOLO aplica entre 7:00 AM y 9:00 PM
+        const hrNow = new Date().getHours();
+        const isDaytimeWindow = hrNow >= 7 && hrNow < 21;
+        if (isDaytimeWindow && d.restMin >= VELI_RULES.REST_PENALTY_MIN && !d.alerta80Enviada) {
           d.alerta80Enviada = true;
           const nowStr = nowHHMM();
-          ownerAlerts.unshift(`🔥 ${d.nombre} superó 80 min en descanso (${d.restMin}m) · ${getStaffName(d.cuidadorId)} · ${nowStr}`);
+          ownerAlerts.unshift(`🔥 ${d.nombre} alcanzó ${d.restMin} min en descanso · ${getStaffName(d.cuidadorId)} · ${nowStr}`);
           postToApi({ action: "alerta_80min", evId: d.evId, petId: d.petId, petName: d.nombre, restMin: d.restMin, workerId: d.cuidadorId || "", workerName: getStaffName(d.cuidadorId) });
           if (isMine) {
+            if (WORKER_STATS[currentUser.id]) {
+              WORKER_STATS[currentUser.id].faltasQuincena += 1;
+              const PENALTIES = [0, 5, 10, 20, 40, 80, 100];
+              WORKER_STATS[currentUser.id].descuentoPct = PENALTIES[Math.min(WORKER_STATS[currentUser.id].faltasQuincena, 6)];
+              WORKER_STATS[currentUser.id].bono10Status = "perdido";
+              WORKER_STATS[currentUser.id].historial.unshift({ fechaHora: nowStr, tipo: "exceso_80min", mascota: d.nombre, detalle: `${d.restMin} min de descanso (7am-9pm)` });
+            }
             changeXp(-25, null, { skipToast: true });
-            showVeli("stern", `${d.nombre} pasó 80 min en descanso (-25 XP). ¡Hay que sacarlo ya!`, "Lo haré mejor la próxima vez", {
+            showVeli("stern", `${d.nombre} alcanzó ${d.restMin} min en descanso (horario 7am-9pm). Esto suma 1 falta quincenal (-25 XP). ¡Hay que sacarlo ya!`, "Lo haré mejor la próxima vez", {
               allowReason: true,
               faultType: "exceso_80min",
               evId: d.evId,
@@ -1292,18 +1525,21 @@
         const secs = Math.max(0, Math.floor((Date.now() - sess.startMs) / 1000));
         const pct = Math.min(100, Math.round((secs / (15 * 60)) * 100));
         const goalTxt = secs >= 15 * 60 && secs <= 20 * 60 ? "🌟 ¡Meta 15–20m alcanzada!" : (secs > 20 * 60 ? "⏰ +20m · Cierra a descanso" : "Meta ideal: 15–20 min");
+        const paseoSel = sess.tipo === "Paseo";
+        const paseoCls = paseoSel ? "bg-emerald-600 text-white border-emerald-700 shadow-sm" : "bg-zinc-50 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-100 border-zinc-200 dark:border-zinc-700";
+        const paseoBtnHtml = `<button type="button" data-pick-sess="Paseo" data-ev="${d.evId}" class="pick-sess-btn w-full border ${compact ? "py-2" : "py-2.5"} rounded-2xl flex items-center justify-center gap-2 font-extrabold text-xs ${paseoCls}"><span class="text-lg leading-none">🚶</span><span>Paseo</span></button>`;
         const actBtns = [
-          ["Paseo", "🚶", "Paseo"],
           ["Adiestramiento", "🎓", "Adiestram."],
           ["Juego Dirigido", "🎾", "Juego"],
           ["Libertad Supervisada", "🌿", "Libertad"],
           ["Socialización Canina", "🐕", "Socializ."],
-          ["Caricias / Peinado", "💛", "Caricias"]
+          ["Caricias / Peinado", "💛", "Caricias"],
+          ["Piscina", "🏊", "Piscina"]
         ].map(([val, ico, lbl]) => {
           const sel = sess.tipo === val;
           const cls = sel ? "bg-emerald-600 text-white border-emerald-700 shadow-sm" : "bg-zinc-50 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-100 border-zinc-200 dark:border-zinc-700";
-          return `<button type="button" data-pick-sess="${val}" data-ev="${d.evId}" class="pick-sess-btn border ${compact ? "py-2" : "py-3"} rounded-2xl flex flex-col items-center justify-center gap-0.5 font-bold ${cls}">
-            <span class="${compact ? "text-lg" : "text-xl"} leading-none">${ico}</span>
+          return `<button type="button" data-pick-sess="${val}" data-ev="${d.evId}" class="pick-sess-btn border ${compact ? "py-2" : "py-2.5"} rounded-2xl flex flex-col items-center justify-center gap-0.5 font-bold ${cls}">
+            <span class="${compact ? "text-base" : "text-lg"} leading-none">${ico}</span>
             <span class="text-[11px]">${lbl}</span>
           </button>`;
         }).join("");
@@ -1331,7 +1567,7 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-3 gap-2">${actBtns}</div>
+          <div class="space-y-2">${paseoBtnHtml}<div class="grid grid-cols-3 gap-2">${actBtns}</div></div>
 
           <div class="grid grid-cols-6 gap-1.5">
             <button type="button" title="Sirvo comida" data-act="Sirvo comida" data-ev="${d.evId}" class="quick-act-btn bg-zinc-100 dark:bg-zinc-800 py-2.5 rounded-xl text-base font-bold">🍽️</button>
@@ -1473,6 +1709,7 @@
       let all = liveDogs;
       if (subFilter === "activos") all = liveDogs.filter((d) => d.estado === "En ejecución");
       else if (subFilter === "llegar") all = liveDogs.filter((d) => d.estado === "Programado");
+      else if (subFilter === "completados") all = DOGS.filter((d) => d.estado === "Completado");
       $("allDogsDeck").innerHTML = all.length ? all.map(dogCardHtml).join("") : '<div class="bg-white dark:bg-zinc-900 rounded-2xl p-6 text-center text-xs text-zinc-400 border border-zinc-200 dark:border-zinc-800">Sin perros en esta vista.</div>';
     }
 
@@ -1484,9 +1721,27 @@
       renderFocusMode();
     }
 
+    let pendingStartEvId = null;
+    let pendingSwitchCtx = null;
+
+    function openPickSessionTypeModal(evId) {
+      const dog = DOGS.find((x) => x.evId === evId);
+      if (!dog || isInActiveSession(evId)) return;
+      pendingStartEvId = evId;
+      $("pickSessTitle").textContent = `¿Qué sesión inicias con ${dog.nombre}?`;
+      if (dog.ultimoPlanAdiestr) {
+        $("pickSessLastPlan").innerHTML = `🎓 <b>Último plan de adiestramiento:</b> ${dog.ultimoPlanAdiestr}`;
+        $("pickSessLastPlan").classList.remove("hidden");
+      } else {
+        $("pickSessLastPlan").classList.add("hidden");
+      }
+      $("modalPickSessType").classList.remove("hidden");
+    }
+
     function startOrAddSession(evId, defaultTipo) {
       const dog = DOGS.find((x) => x.evId === evId);
       if (!dog || isInActiveSession(evId)) return;
+      dog.prevRestMin = dog.restMin || 0;
       dog.estado = "En ejecución";
       dog.restMin = 0;
       dog.alerta80Enviada = false;
@@ -1494,11 +1749,12 @@
       const tipo = defaultTipo || (activeSessions.length >= 1 ? "Socialización Canina" : "Paseo");
       dog.estadoDetalle = "Activo · " + tipo;
       postToApi({ action: "estado_sesion", evId: dog.evId, estadoDetalle: dog.estadoDetalle });
+      firstSessionStartedToday = true;
       activeSessions.push({ evId, petName: dog.nombre, tipo, startMs: Date.now(), photos: [] });
       focusMinimized = false;
       markActivityNow();
       if (!sessionTickInt) sessionTickInt = setInterval(updateSessionClocksOnly, 1000);
-      showToast(`▶ Sesión iniciada con ${dog.nombre}`);
+      showToast(`▶ ${tipo} iniciado con ${dog.nombre}`);
       renderAll();
     }
 
@@ -1533,6 +1789,24 @@
       $("endSessFiles").value = "";
       $("endSessQuickWrap").classList.toggle("hidden", mode === "novedad");
       document.querySelectorAll(".end-quick-btn").forEach((b) => b.classList.remove("ring-2", "ring-emerald-500", "bg-emerald-50", "dark:bg-emerald-950/40"));
+      const activeTarget = mode === "end_one" ? activeSessions.find((x) => x.evId === evId) : (mode === "end_all" ? activeSessions[0] : null);
+      const isAd = activeTarget && activeTarget.tipo === "Adiestramiento";
+      $("endSessAdiestrBox").classList.toggle("hidden", !isAd);
+      if (isAd) {
+        const dogAd = DOGS.find((x) => x.evId === activeTarget.evId);
+        if (dogAd && dogAd.ultimoPlanAdiestr) {
+          $("adLastPlanBanner").innerHTML = `📌 <b>Objetivo previsto hoy:</b> ${dogAd.ultimoPlanAdiestr}`;
+          $("adLastPlanBanner").classList.remove("hidden");
+        } else {
+          $("adLastPlanBanner").classList.add("hidden");
+        }
+        document.querySelectorAll(".ad-lugar-chip,.ad-motiv-chip,.ad-dist-chip,.ad-cmd-chip,.ad-res-chip").forEach((c) => {
+          c.classList.remove("bg-indigo-600", "text-white", "border-indigo-700");
+        });
+        $("adDistDetalle").value = "";
+        $("adCmdExtra").value = "";
+        $("adNextPlan").value = "";
+      }
       renderEndSessPreviews();
       $("modalEndSession").classList.remove("hidden");
     }
@@ -1556,24 +1830,86 @@
       }
 
       const targets = modalFormMode === "end_all" ? [...activeSessions] : activeSessions.filter((s) => s.evId === modalFormEvId);
+      const MIN_RESET_SECS = 8 * 60;
       let totalXpGain = 0;
+      let hadShortSession = false;
+      let restoredMin = 0;
+
+      const adLugar = Array.from(document.querySelectorAll(".ad-lugar-chip.bg-indigo-600")).map((b) => b.dataset.adLugar).join(", ");
+      const adMotiv = Array.from(document.querySelectorAll(".ad-motiv-chip.bg-indigo-600")).map((b) => b.dataset.adMotiv).join(", ");
+      const adDist = Array.from(document.querySelectorAll(".ad-dist-chip.bg-indigo-600")).map((b) => b.dataset.adDist).join(", ");
+      const adDistDet = $("adDistDetalle").value.trim();
+      const adCmds = Array.from(document.querySelectorAll(".ad-cmd-chip.bg-indigo-600")).map((b) => b.dataset.adCmd);
+      if ($("adCmdExtra").value.trim()) adCmds.push($("adCmdExtra").value.trim());
+      const adRes = Array.from(document.querySelectorAll(".ad-res-chip.bg-indigo-600")).map((b) => b.dataset.adRes).join(", ");
+      const adNext = $("adNextPlan").value.trim();
+
       targets.forEach((sess) => {
         const d = DOGS.find((x) => x.evId === sess.evId);
         const secs = Math.floor((Date.now() - sess.startMs) / 1000);
-        const durXp = secs >= 15 * 60 ? 40 : 15;
-        const mediaXp = endSessPendingFiles.length > 0 ? 20 : 0;
+        const isValidDuration = secs >= MIN_RESET_SECS;
+        if (!isValidDuration) hadShortSession = true;
+        const durXp = isValidDuration ? (secs >= 15 * 60 ? 40 : 15) : 0;
+        const mediaXp = (isValidDuration && endSessPendingFiles.length > 0) ? 20 : 0;
         totalXpGain += durXp + mediaXp;
-        if (d) { d.estadoDetalle = "Entra a descanso"; d.restMin = 0; d.alerta65Enviada = false; d.alerta80Enviada = false; }
-        postToApi({ action: "notificacion", evId: sess.evId, petId: d ? d.petId : "", petName: sess.petName, svcId: d && d.svcId ? d.svcId : "a132bffd", workerId: currentUser.id, notificacion: "Entra a descanso", nota: nota, tipoNotif: "Novedad", nuevoEstadoDetalle: "Entra a descanso", files: endSessPendingFiles });
+
+        let finalNota = nota;
+        if (sess.tipo === "Adiestramiento") {
+          const parts = [];
+          if (adLugar) parts.push("Lugar: " + adLugar);
+          if (adMotiv) parts.push("Motivador: " + adMotiv);
+          if (adCmds.length) parts.push("Comandos: " + adCmds.join(", "));
+          if (adDist || adDistDet) parts.push("Distracciones: " + [adDist, adDistDet].filter(Boolean).join(" - "));
+          if (adRes) parts.push("Resultado: " + adRes);
+          if (adNext) parts.push("Próx. sesión: " + adNext);
+          if (parts.length) finalNota = parts.join(" | ") + " | " + nota;
+          if (d && adNext) d.ultimoPlanAdiestr = adNext;
+          postToApi({
+            action: "guardar_adiestramiento",
+            evId: sess.evId, petId: d ? d.petId : "", petName: sess.petName, workerId: currentUser.id,
+            lugar: adLugar, motivador: adMotiv, nivelDistraccion: adDist, detalleDistracciones: adDistDet,
+            comandos: adCmds.join(", "), resultado: adRes, siguienteSesion: adNext, comentarios: nota
+          });
+        }
+
+        if (!isValidDuration) {
+          finalNota = `[Micro-sesión <8m] ${finalNota}`;
+          if (d) {
+            restoredMin = d.prevRestMin || 0;
+            d.restMin = restoredMin;
+            d.estadoDetalle = "Entra a descanso";
+          }
+        } else if (d) {
+          d.estadoDetalle = "Entra a descanso";
+          d.restMin = 0;
+          d.alerta65Enviada = false;
+          d.alerta80Enviada = false;
+        }
+        postToApi({ action: "notificacion", evId: sess.evId, petId: d ? d.petId : "", petName: sess.petName, svcId: d && d.svcId ? d.svcId : "a132bffd", workerId: currentUser.id, notificacion: "Entra a descanso", nota: finalNota, tipoNotif: "Novedad", nuevoEstadoDetalle: "Entra a descanso", files: endSessPendingFiles });
       });
 
       const closedIds = new Set(targets.map((t) => t.evId));
       activeSessions = activeSessions.filter((s) => !closedIds.has(s.evId));
       if (activeSessions.length === 0 && sessionTickInt) { clearInterval(sessionTickInt); sessionTickInt = null; }
-      changeXp(totalXpGain, null, { skipToast: true });
-      if ($("veliFloat").classList.contains("hidden")) {
-        if (endSessPendingFiles.length > 0) showVeli("celebrate", `¡Buen cierre con fotos! Ganaste +${totalXpGain} XP.`, "¡Wujuu!");
-        else showVeli("alert", `Sesión cerrada (+${totalXpGain} XP), pero faltó foto/video. ¡En la próxima súbela para ganar +20 XP extra!`, "Entendido", { allowReason: true, faultType: "cierre_sin_media", evId: targets[0] ? targets[0].evId : "", petId: targets[0] ? (DOGS.find(x => x.evId === targets[0].evId)?.petId || "") : "", petName: targets.map(t => t.petName).join(", ") });
+      if (totalXpGain > 0) changeXp(totalXpGain, null, { skipToast: true });
+      if (hadShortSession) {
+        showVeli("alert", `La sesión duró menos de 8 min. Para evitar reinicios cortos, el reloj de descanso continúa desde ${restoredMin}m y no suma XP de sesión.`, "Entendido");
+      } else if ($("veliFloat").classList.contains("hidden")) {
+        if (endSessPendingFiles.length > 0) {
+          showVeli("celebrate", `¡Buen cierre con fotos! Ganaste +${totalXpGain} XP.`, "¡Wujuu!");
+        } else {
+          const cntM = incLocalNoPhotoCount();
+          const petNamesStr = targets.map(t => t.petName).join(", ");
+          const firstEv = targets[0] ? targets[0].evId : "";
+          const firstPetId = firstEv ? (DOGS.find(x => x.evId === firstEv)?.petId || "") : "";
+          if (cntM >= 2) {
+            recordLocalFault("cierre_sin_media_falta", `Cierre #${cntM} sin foto/video en el mes (${petNamesStr})`, firstEv, firstPetId, petNamesStr);
+            showVeli("stern", `Llevas ${cntM} cierres sin foto/video en el mes. Según el reglamento, al acumular 2 en el mes se registra 1 falta quincenal.`, "Entendido", { allowReason: true, faultType: "cierre_sin_media_falta", evId: firstEv, petId: firstPetId, petName: petNamesStr });
+          } else {
+            postToApi({ action: "registrar_falta_auto", faultType: "cierre_sin_media", workerId: currentUser.id, workerName: getShortStaffLabel(currentUser), evId: firstEv, petId: firstPetId, petName: petNamesStr, countInShift: cntM, motivo: "1er cierre sin foto/video del mes (advertencia)" });
+            showVeli("alert", `Sesión cerrada sin foto/video (${cntM}/2 permitido este mes). Al 2.º cierre sin evidencia en el mes se acumula 1 falta quincenal.`, "Entendido", { allowReason: true, faultType: "cierre_sin_media", evId: firstEv, petId: firstPetId, petName: petNamesStr });
+          }
+        }
       }
       renderAll();
     }
@@ -1712,6 +2048,166 @@
       $("earlyCheckoutWarn").classList.toggle("hidden", !isEarly);
     }
 
+    
+    let activeZoomSourceEl = null;
+    let activeZoomSobreMiFn = null;
+    let isZoomClosing = false;
+    let zoomEventsBound = false;
+
+    function ensureZoomOverlayBound() {
+      if (zoomEventsBound) return;
+      const ov = $("petZoomOverlay");
+      const btn = $("btnZoomSobreMi");
+      if (!ov) return;
+      zoomEventsBound = true;
+      ov.addEventListener("click", (ev) => {
+        if (ev.target.closest("#btnZoomSobreMi")) return;
+        closePeekZoom();
+      });
+      if (btn) {
+        btn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          const fn = activeZoomSobreMiFn;
+          closePeekZoom(() => { if (fn) fn(); });
+        });
+      }
+    }
+
+    function openPeekZoom(peekEl, onSobreMi) {
+      if (!peekEl || isZoomClosing) return;
+      ensureZoomOverlayBound();
+      const overlay = $("petZoomOverlay");
+      const box = $("petZoomBox");
+      const zoomImg = $("petZoomImg");
+      const fallback = $("petZoomFallback");
+      const actions = $("petZoomActions");
+      if (!overlay || !box || !zoomImg) return;
+
+      const imgEl = peekEl.querySelector("img");
+      const hasPhoto = !!(imgEl && imgEl.getAttribute("src"));
+
+      activeZoomSourceEl = peekEl;
+      activeZoomSobreMiFn = onSobreMi || null;
+
+      if (hasPhoto) {
+        zoomImg.src = imgEl.src;
+        zoomImg.alt = imgEl.alt || "Mascota";
+        zoomImg.classList.remove("hidden");
+        if (fallback) fallback.classList.add("hidden");
+      } else {
+        zoomImg.src = "";
+        zoomImg.classList.add("hidden");
+        if (fallback) {
+          const avDiv = peekEl.querySelector("div:not(.peek-caption)");
+          const bgStyle = avDiv ? window.getComputedStyle(avDiv).backgroundColor : "";
+          fallback.style.backgroundColor = (bgStyle && bgStyle !== "rgba(0, 0, 0, 0)") ? bgStyle : "#b91c1c";
+          const capTitle = peekEl.querySelector(".peek-caption div");
+          const petLabel = capTitle ? capTitle.textContent.trim() : (peekEl.getAttribute("title") || "").replace("Toca para ver la foto de ", "").trim();
+          const initTxt = avDiv && avDiv.textContent.trim() ? avDiv.textContent.trim().slice(0, 2) : (petLabel ? petLabel[0].toUpperCase() : "🐾");
+          if ($("petZoomInitial")) $("petZoomInitial").textContent = initTxt;
+          if ($("petZoomFallbackName")) $("petZoomFallbackName").textContent = petLabel;
+          fallback.classList.remove("hidden");
+        }
+      }
+
+      const srcRect = peekEl.getBoundingClientRect();
+      overlay.classList.remove("hidden", "opacity-100");
+      overlay.classList.add("opacity-0");
+      actions.classList.remove("opacity-100");
+      actions.classList.add("opacity-0");
+
+      box.style.transition = "none";
+      box.style.transform = "none";
+      const dstRect = box.getBoundingClientRect();
+
+      const dx = (srcRect.left + srcRect.width / 2) - (dstRect.left + dstRect.width / 2);
+      const dy = (srcRect.top + srcRect.height / 2) - (dstRect.top + dstRect.height / 2);
+      const sx = Math.max(0.1, srcRect.width / dstRect.width);
+      const sy = Math.max(0.1, srcRect.height / dstRect.height);
+
+      box.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
+      void box.offsetWidth;
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          overlay.classList.remove("opacity-0");
+          overlay.classList.add("opacity-100");
+          box.style.transition = "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)";
+          box.style.transform = "translate(0px, 0px) scale(1, 1)";
+          setTimeout(() => {
+            if (!overlay.classList.contains("hidden") && !isZoomClosing) {
+              actions.classList.remove("opacity-0");
+              actions.classList.add("opacity-100");
+            }
+          }, 120);
+        });
+      });
+    }
+
+    function closePeekZoom(cbAfter) {
+      const overlay = $("petZoomOverlay");
+      const box = $("petZoomBox");
+      const actions = $("petZoomActions");
+      if (!overlay || overlay.classList.contains("hidden") || isZoomClosing) {
+        if (cbAfter) cbAfter();
+        return;
+      }
+      isZoomClosing = true;
+      actions.classList.remove("opacity-100");
+      actions.classList.add("opacity-0");
+
+      const srcEl = activeZoomSourceEl;
+      if (srcEl && document.body.contains(srcEl)) {
+        box.style.transition = "none";
+        box.style.transform = "translate(0px, 0px) scale(1, 1)";
+        const dstRect = box.getBoundingClientRect();
+        const srcRect = srcEl.getBoundingClientRect();
+        const dx = (srcRect.left + srcRect.width / 2) - (dstRect.left + dstRect.width / 2);
+        const dy = (srcRect.top + srcRect.height / 2) - (dstRect.top + dstRect.height / 2);
+        const sx = Math.max(0.1, srcRect.width / dstRect.width);
+        const sy = Math.max(0.1, srcRect.height / dstRect.height);
+        void box.offsetWidth;
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            overlay.classList.remove("opacity-100");
+            overlay.classList.add("opacity-0");
+            box.style.transition = "transform 250ms cubic-bezier(0.4, 0, 0.2, 1)";
+            box.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
+            setTimeout(() => {
+              overlay.classList.add("hidden");
+              box.style.transition = "none";
+              box.style.transform = "none";
+              activeZoomSourceEl = null;
+              isZoomClosing = false;
+              if (cbAfter) cbAfter();
+            }, 260);
+          });
+        });
+      } else {
+        overlay.classList.remove("opacity-100");
+        overlay.classList.add("opacity-0");
+        setTimeout(() => {
+          overlay.classList.add("hidden");
+          activeZoomSourceEl = null;
+          isZoomClosing = false;
+          if (cbAfter) cbAfter();
+        }, 210);
+      }
+    }
+
+        const PET_NAME_MAP = {"2": "Alaska", "1": "Apolo", "3": "Apolo", "89f411b2": "Apolo", "a6d48b00": "Apolo", "41c6a957": "Apolo", "4": "Aria", "5": "Aria", "6": "Atenea", "79d4cebf": "Athena", "35785c8b": "Aurora", "8f5c77bd": "Bailey", "89f80151": "Barrido de Patio Principal", "5f93341b": "Barrido despeje y limpieza de patio trasero", "b97b5481": "Benji", "441738be": "Billy", "a6d86386": "Bolt", "7": "Bruno", "a68d569e": "Bruno", "04bcc5a0": "Bush", "074965b0": "Cacao", "8": "Canela", "97189cd4": "Chase", "9": "Chiqui", "3923a5ca": "Chispas", "10": "Chloe", "f16538ad": "Chloe Lassie", "11": "Dacota", "12": "Dali", "5d2c13de": "Desmalezar patio principal y zona de piedras grandes", "da0381c6": "Despeje y Barrido de Escaleras", "bbad8a79": "Despeje y Peinado de Arena", "35d816be": "Despeje zona de piedras y barrido de grama artificial y cuadro de cemento", "71ace1d3": "Dibu", "5e0d6ff4": "Dollar", "02ea1a46": "Donald", "eada1e78": "Emma", "6c20a476": "Fiona", "13": "Flicka", "fc29493d": "Francia", "14": "Frida", "121bdb1b": "Ganesho", "15": "Gannicus", "16": "Hera", "6685bdc2": "Horus", "e0d818ff": "Hunter", "1a0c8bea": "Jeff", "17": "Kalha", "a4cb2d28": "Kiara", "18": "Kira", "a37e2fac": "Kira", "785cb8eb": "Kira Businaro", "19": "Koda", "ebe8aecd": "Lilo", "dcde06a8": "Limpieza de areas comunes", "91bf17c2": "Limpieza del A", "646f3107": "Limpieza de baño Principal", "eb97be8f": "Limpieza de cuarto anexo", "5de32796": "Limpieza de espacios y kennels utilizados", "ae88cdc0": "Limpieza de las Gavetas de la cocina", "7f834e78": "Limpieza de Nevera y Microondas", "92a11226": "Limpieza de orines en patio principal", "d35cd01a": "Limpieza de ventanas", "1e8b1d52": "Limpieza y despeje de cocina", "859b0e40": "Llenar pipotes", "3c48308b": "Lobo", "75706d79": "Lola", "20": "Lucca", "21": "Lucky", "f4e83660": "Luke", "23": "Manotas", "22": "Mateo", "d87f9661": "Max", "72da04e7": "Max", "f2f752d2": "Max Copete", "f008d765": "Max Gran Danes", "24": "Maxi", "8e48d7fc": "Maya", "ff087fe6": "Mia", "2acee47e": "Mia", "781a45ef": "Mia Chihuahua", "799cac66": "Mia Copete", "25": "Milo", "26": "Nala", "275c93d5": "Nala", "9ca7b86d": "Nala", "1f5e7367": "Neno Jose", "27": "Niko", "005768c9": "Niño", "28": "Nova", "29": "Nova", "1ea8a860": "Oreo", "69252c7e": "Osita", "6b046ba6": "Ozu", "30": "Paco Ulises", "4139b679": "Pandora", "39046caf": "Pantera", "140fddab": "Pascal", "1807ee9b": "Pinky", "31": "Pola", "32": "Polo", "33": "Polo", "f2833f0c": "Quitar telarañas de toda la casa", "34": "Ragnar", "ff90f6db": "Ragnar", "9877ec0a": "Ragnar", "9a5a6de0": "Rayo de Sol", "0cdec53d": "Renato", "35": "Renzo", "36": "Rocco", "37": "Rocky", "38": "Rocky", "39": "Roma", "40": "Romeo", "0870b960": "Roque", "fb49d54b": "Rufus", "41": "Sarabi", "59c598cf": "Selva", "31e2090c": "Shannel", "42": "Shantall", "cc35c993": "Shika", "43": "Spot", "44": "Thor", "45": "Tobby Jose", "46": "Toby", "47": "Tommy", "3a4643f0": "Trueno", "8ff201db": "Tyson", "558ca500": "Winston", "4667cd3e": "Zaky", "48": "Zeus", "49": "Zeus", "50": "Zoe", "9313e3fc": "Odin", "b50a3df1": "Blacky", "8c282d39": "Max", "36457651": "Thor Pomposo", "0bc77b99": "Quesito", "a43547b8": "Apolo", "b4060f6f": "Sacar la basura", "51fa7a07": "Mia", "559475d4": "Rocky", "e196766f": "Nina", "03995a9e": "Toby Rincón", "39457524": "Max Alejandro", "3eae80c8": "Chiqui", "1d612f11": "Tyrone", "cc52a0b5": "Althom", "6e917c09": "Pola", "ad94b589": "Melman", "03ae2803": "Gaia", "4ac2978b": "Toby", "2d39b314": "Sophie", "3ec5bb63": "Max Rey", "39a6dba7": "Lorenzo", "b01c9b50": "Panda", "4b176ae1": "Oso", "660970ed": "Atenea Bebe", "225425b0": "Kira", "22a64a29": "Eva", "ddb76d9b": "Senna", "eec785fc": "Kai", "216f3129": "Coki", "ebb61387": "Bruno", "88cde685": "Indiana", "3ed89034": "Koda Hembra", "0d027e4f": "Enzo", "90b40db9": "Paco", "dd89c0db": "Zeus Bebé", "b09e316e": "Eros", "26cbe33c": "Seul", "d5ddae50": "Kylo Ren", "a90125d9": "Maximiliano", "664741b2": "Theo", "fab4514d": "Snow", "6ea8bbd4": "Bongo Ramón", "aee9cb18": "Roma", "cdbd3f70": "Canelo", "de62f5b7": "Rocky", "c7505893": "Pandora", "ba337ff1": "Orión", "94990328": "Zeus", "8701141f": "Tequila", "ab19e05d": "Hank", "4b46bbc9-7cc7-4e58-a79e-aa7a3ae57064": "Bruno", "e6c075ba-2678-49a7-9758-e966f1a899ea": "Kyra Lulú", "aaea604b-a251-4309-aa70-f9f8c8b2b495": "Atlas", "5776cd57-7829-4769-939b-df64ea28a54f": "Onix José Lopez", "21b6dca1-9009-45eb-8bc0-0fa98ca56926": "Kurama", "7156584d-dfd0-4a7f-a37b-d2d9187b5ae5": "Tommy", "fb35d38f-7684-42d9-b688-daa8063c06a2": "Zeus", "dba6fdff": "Violeta", "0a61dc2c-640c-4b40-97a2-421a5980d7f7": "Salomon", "ff5aaa07-ed72-43dd-a1e6-92636d37c7f1": "Eros", "6b3ad69d-11b9-4f1d-a286-21ab925e70d5": "Kai", "9b1ed117-6213-47f7-96a9-815ff7b3c54d": "Mia", "eb430c7e": "Toronto", "84f65908": "Leo", "38dec3e5-d332-4153-a09b-049e11751bf3": "Aspen", "8d7a087b-2a47-4195-93b7-078f76b7df41": "Rockyland", "f8865ecf": "Coco", "2d90e0d2-0372-4a7a-b6cd-41462cd5b7ac": "Vianna", "4c477c21-2138-4776-9371-79f0db5936e8": "Atenea", "dc0377b4-b3af-4ffd-a9ed-4fa68da901f4": "Bruno Rico", "679b9fd1-d141-454b-a4b8-d77f81478763": "Coco", "35030eb4-762a-427c-9c26-fe32d8e13dbe": "Trueno", "17303085-72f7-4938-bfdb-b1dfb9e0471f": "Benji", "652e0599-4232-49e0-aba9-1cdcaadef266": "Bella", "2444831f-f9a3-4c3f-81af-5b6a177cfeb5": "Benji", "7d1d771a-e831-41ba-a9e6-3da8c0a03d4a": "Apolo", "5b869564": "Eros", "961955de": "Snow", "d66ddbca": "Ice Bear", "92dad0ee-5301-4d12-a9a2-a9f63adc840f": "Coqueta", "e9945b58-97a8-4f69-ba5a-b6b90321fb74": "Roma", "e9831377-8aae-4980-93ae-a03bde991353": "Hachi", "14ed5130-62f6-46fc-863e-03de1e5dffad": "Mila", "9996c8f0": "Toddy", "2aec0dcb-2b6b-4971-97d0-80f786bb8bf9": "Blondie", "690569d2-0680-4c9d-9486-f255e0ee60c8": "Bella", "cfa8c0f5-c90c-470a-8926-95c7f82347c9": "Glass", "2637e463-3350-4445-8bdf-a03e57cc4997": "Rocco Delgado", "596589dd-f190-402c-bcc4-e406ef5ad3f8": "Taco", "516125ac-e79c-4296-a4a0-9d10baa78234": "Cooper", "efaa1d50-a7a1-49ab-8138-d8553e6e7eba": "Kike", "c138b15d-8349-41eb-af80-b7d4f9092d98": "Nala", "b0259392-c0d8-4974-90d6-9b2e74057275": "Kira", "7a173f83-f0e3-409f-943e-daeb2df2e628": "Haaland", "11c2c200-61d5-4f00-8ba0-bf4ca0c6b730": "Negra", "39df58c5-8286-4dda-bd62-29b8d97cc02e": "Frank", "06030325-27bd-401f-98fb-b0b434acaf03": "Luna", "56a6f3d9-3058-4b76-954c-c2f1fbb13d93": "Channel", "18ab922d-ea94-4ead-b00e-20a1271bc472": "Axi", "a54251e9-5fd9-40de-a3bb-a9a830b1f749": "Tokio", "4eefde55-1b89-4549-980b-4fb64f509f9d": "Firulais", "2132e3a1-e754-48cc-ab28-4f04cf01c387": "Kiko", "c0b112ff-9a9c-4f02-b5f7-61efcb600b6c": "Canela", "bea6c2d0-ae05-4db2-b0b6-45f6f6b7009f": "YOGUI", "7fd4466f-5837-48df-aa93-3728bb8aa664": "Terry Jose", "c0ce1c95-8449-41c1-8096-8fbb54ce2f33": "Toby", "7b775977-04ae-467f-9779-3f93ab23fcaa": "Axel"};
+    function resolveAmigosNames(raw) {
+      if (!raw) return "";
+      return String(raw).split(/[,;|]+/).map((tok) => {
+        const k = tok.trim();
+        if (!k) return "";
+        const kl = k.toLowerCase();
+        if (PET_NAME_MAP[kl]) return PET_NAME_MAP[kl];
+        const found = DOGS.find((x) => String(x.petId || "").trim().toLowerCase() === kl);
+        return found ? found.nombre : k;
+      }).filter(Boolean).join(", ");
+    }
+
     function openPetProfile(evId) {
       const d = DOGS.find((x) => x.evId === evId);
       if (!d) return;
@@ -1721,11 +2217,28 @@
       av.style.background = d.avatarBg;
       av.innerHTML = d.fotoUrl ? `<img src="${d.fotoUrl}" alt="${d.nombre}" class="w-full h-full object-cover" onerror="this.remove()">` : inicial;
       $("profName").textContent = d.nombre;
-      $("profMeta").textContent = `${d.raza}${d.genero ? " · " + d.genero : ""} · ${d.edad}`;
-      $("profOwner").textContent = `Propietario: ${d.propietario}${d.propietarioTel ? " (" + d.propietarioTel + ")" : ""}`;
+      const edadFmt = (() => {
+        if (!d.edad || d.edad === "Sin fecha nac.") return "Edad n/d";
+        let dt = new Date(d.edad);
+        if (isNaN(dt)) {
+          const mt = String(d.edad).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+          if (mt) dt = new Date(Number(mt[3]), Number(mt[2]) - 1, Number(mt[1]));
+        }
+        if (isNaN(dt)) return d.edad;
+        const now = new Date();
+        let months = (now.getFullYear() - dt.getFullYear()) * 12 + (now.getMonth() - dt.getMonth());
+        if (now.getDate() < dt.getDate()) months--;
+        const ageTxt = months >= 12
+          ? (() => { const y = Math.floor(months / 12); return y + (y === 1 ? " año" : " años"); })()
+          : Math.max(0, months) + (months === 1 ? " mes" : " meses");
+        return `${ageTxt} (${dt.toLocaleDateString("es-VE")})`;
+      })();
+      $("profMeta").textContent = `${d.raza}${d.genero ? " · " + d.genero : ""} · ${edadFmt}`;
+      $("profOwner").textContent = d.propietario || "Propietario";
       const badges = [];
-      badges.push(`<span class="text-[11px] font-bold px-2.5 py-1 rounded-full ${d.muerde.toLowerCase().startsWith("s") ? "bg-red-100 text-red-700" : "bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300"}">🦷 Muerde: ${d.muerde}</span>`);
-      if (d.amigos) badges.push(`<span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300">🐾 Amigos: ${d.amigos}</span>`);
+      badges.push(`<button type="button" id="btnToggleMuerde" data-ev="${d.evId}" title="Toca para cambiar" class="text-[11px] font-bold px-2.5 py-1 rounded-full border active:scale-95 transition ${d.muerde.toLowerCase().startsWith("s") ? "bg-red-100 text-red-700 border-red-300" : (d.muerde.toLowerCase().startsWith("p") ? "bg-amber-100 text-amber-800 border-amber-300" : "bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-300 dark:border-zinc-700")}">🦷 Muerde: ${d.muerde} ✎</button>`);
+      const amigosFmt = resolveAmigosNames(d.amigos);
+      if (amigosFmt) badges.push(`<span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300">🐾 Amigos: ${amigosFmt}</span>`);
       if (d.hospHasta) badges.push(`<span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-zinc-900 text-white">🏨 Hasta ${d.hospHasta}</span>`);
       $("profBadges").innerHTML = badges.join("");
       $("profNotasList").innerHTML = (d.notasGenerales || []).length
@@ -1759,11 +2272,119 @@
       $("modalAttendanceAlert").classList.remove("hidden");
     }
 
+    function renderReglamentoTab() {
+      const box = $("tabViewReglamento");
+      if (!box || !currentUser) return;
+      const st = WORKER_STATS[currentUser.id] || { faltasQuincena: 0, faltasQuincenaAnterior: 0, cierresSinFotoMes: 0, inactividadHoy: 0, descuentoPct: 0, bono10Status: "activo", historial: [] };
+      const noFotoMes = getEffectiveNoPhotoCount();
+      const inactHoy = Math.max(inactivityCount, st.inactividadHoy || 0);
+      const bonoBadge = st.faltasQuincena === 0
+        ? (st.faltasQuincenaAnterior === 0
+            ? { cls: "bg-emerald-600 text-white", txt: "🏆 ¡Bono +10% ACTIVO! (0 faltas en 2 quincenas)" }
+            : { cls: "bg-amber-500 text-zinc-950", txt: "⭐ ¡Vas limpio esta quincena! 1 más sin faltas y activas +10%" })
+        : { cls: "bg-red-700 text-white", txt: `⚠️ Penalización actual: -${st.descuentoPct}% sobre bonos (${st.faltasQuincena} falta${st.faltasQuincena === 1 ? "" : "s"})` };
+
+      const FAULT_LABELS = {
+        exceso_80min: "🔥 Descanso perro ≥80 min (7am–9pm)",
+        impuntualidad: "⏰ Impuntualidad / 1.ª sesión >10m",
+        inactividad_3_avisos: "💤 3 avisos de 15 min inactividad",
+        cierre_sin_media_falta: "📷 2.º cierre sin foto en el mes",
+        exceso_descanso: "☕ Exceso de descanso personal",
+        omision_cuidados: "💊 Omisión de comida/agua/medicina",
+        falta_manual: "📋 Falta registrada por gerencia"
+      };
+
+      const histHtml = (st.historial && st.historial.length > 0)
+        ? st.historial.map((h) => `
+          <div class="bg-zinc-50 dark:bg-zinc-800/80 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs">
+            <div class="flex items-center justify-between font-bold text-red-700 dark:text-red-400">
+              <span>${FAULT_LABELS[h.tipo] || h.tipo}</span>
+              <span class="text-[10px] text-zinc-400">${h.fechaHora || ""}</span>
+            </div>
+            ${h.mascota ? `<div class="text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">🐾 ${h.mascota}</div>` : ""}
+            ${h.detalle ? `<div class="text-[11px] text-zinc-500 dark:text-zinc-400">${h.detalle}</div>` : ""}
+          </div>`).join("")
+        : '<div class="text-xs text-emerald-700 dark:text-emerald-400 font-bold py-2 text-center">🎉 ¡Cero faltas acumuladas en esta quincena! Sigue así.</div>';
+
+      box.innerHTML = `
+        <section class="bg-gradient-to-br from-zinc-900 to-zinc-800 text-white rounded-3xl p-4 shadow-md space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-400">Tu desempeño quincenal</div>
+              <h2 class="text-base font-black">${getShortStaffLabel(currentUser)}</h2>
+            </div>
+            <div class="text-right">
+              <div class="text-[10px] text-zinc-400 font-bold uppercase">Faltas quincena</div>
+              <div class="text-2xl font-black tabular-nums ${st.faltasQuincena === 0 ? "text-emerald-400" : "text-red-400"}">${st.faltasQuincena}</div>
+            </div>
+          </div>
+          <div class="${bonoBadge.cls} rounded-2xl px-3 py-2 text-xs font-extrabold text-center shadow-xs">${bonoBadge.txt}</div>
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="bg-white/10 rounded-2xl p-2">
+              <div class="text-[10px] text-zinc-300 font-semibold">Penalización</div>
+              <div class="text-sm font-black">${st.descuentoPct}%</div>
+            </div>
+            <div class="bg-white/10 rounded-2xl p-2">
+              <div class="text-[10px] text-zinc-300 font-semibold">Sin foto (mes)</div>
+              <div class="text-sm font-black ${noFotoMes >= 2 ? "text-red-300" : ""}">${noFotoMes} / 2</div>
+            </div>
+            <div class="bg-white/10 rounded-2xl p-2">
+              <div class="text-[10px] text-zinc-300 font-semibold">Inactividad hoy</div>
+              <div class="text-sm font-black ${inactHoy >= 3 ? "text-red-300" : ""}">${inactHoy} / 3</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-4 shadow-sm space-y-2.5">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">💵 Cómo ganas tu dinero</h3>
+          <div class="space-y-1.5 text-xs text-zinc-700 dark:text-zinc-300">
+            <div class="flex justify-between bg-zinc-50 dark:bg-zinc-800/70 rounded-xl px-3 py-2"><span>🐾 Hora de cuidado canino</span><strong class="text-zinc-900 dark:text-white">$1.167 USD / hora</strong></div>
+            <div class="flex justify-between bg-zinc-50 dark:bg-zinc-800/70 rounded-xl px-3 py-2"><span>🧹 Limpieza al salir (con foto)</span><strong class="text-zinc-900 dark:text-white">+0.50 horas (+30 min)</strong></div>
+            <div class="flex justify-between bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 rounded-xl px-3 py-2"><span class="font-bold text-emerald-900 dark:text-emerald-200">🏆 Bono de Excelencia (0 faltas × 2 quincenas)</span><strong class="text-emerald-700 dark:text-emerald-300">+10% sobre tu pago</strong></div>
+          </div>
+        </section>
+
+        <section class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-4 shadow-sm space-y-2.5">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-400">☕ Descanso del Cuidador (solo cuidado canino)</h3>
+          <p class="text-[11px] text-zinc-500 dark:text-zinc-400">La limpieza (+30 min) cae fuera de estas horas. Antes de salir, entrega tus perros activos a un compañero. Al volver, puedes tomar cualquier perro disponible.</p>
+          <div class="grid grid-cols-2 gap-1.5 text-xs">
+            <div class="bg-zinc-50 dark:bg-zinc-800 rounded-xl px-3 py-2 flex justify-between"><span>2 a 4 horas</span><strong>10 min</strong></div>
+            <div class="bg-zinc-50 dark:bg-zinc-800 rounded-xl px-3 py-2 flex justify-between"><span>&gt; 4 a 6 horas</span><strong>20 min</strong></div>
+            <div class="bg-zinc-50 dark:bg-zinc-800 rounded-xl px-3 py-2 flex justify-between"><span>&gt; 6 a &lt; 8 h</span><strong>30 min</strong></div>
+            <div class="bg-zinc-50 dark:bg-zinc-800 rounded-xl px-3 py-2 flex justify-between"><span>≥ 8 horas</span><strong>60 min</strong></div>
+          </div>
+        </section>
+
+        <section class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-4 shadow-sm space-y-2.5">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-red-700 dark:text-red-400">🚨 Qué genera falta quincenal</h3>
+          <ul class="text-xs text-zinc-700 dark:text-zinc-300 space-y-1.5 list-disc pl-4">
+            <li><b>Impuntualidad:</b> Llegar después de tu hora convocada, o iniciar tu 1.ª sesión con perros más de <b>10 min</b> después de esa hora.</li>
+            <li><b>Descanso ≥ 80 min:</b> Permitir que un perro alcance 80 min en descanso entre <b>7:00 AM y 9:00 PM</b> (no aplica de noche).</li>
+            <li><b>Omisión de cuidados:</b> Olvidar comida, agua o medicinas asignadas.</li>
+            <li><b>Sin evidencia:</b> Acumular <b>2 cierres de sesión sin foto/video en el mes</b>.</li>
+            <li><b>Inactividad:</b> Acumular <b>3 avisos de 15 min</b> sin actividad en un mismo turno (se pausa en tu descanso o limpieza).</li>
+          </ul>
+          <div class="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 rounded-2xl p-2.5 text-[11px] text-red-900 dark:text-red-200 space-y-1">
+            <div class="font-extrabold">📉 Escala exponencial sobre bonos:</div>
+            <div>1.ª falta: <b>5%</b> · 2.ª: <b>10%</b> · 3.ª: <b>20%</b> · 4.ª: <b>40%</b> · 5.ª: <b>80%</b> · 6.ª+: <b>100%</b></div>
+            <div class="pt-1 font-bold">⛔ Tolerancia Cero (pérdida inmediata del 100%): maltrato físico/verbal hacia perros, escape por negligencia, omitir medicina vital o abandono que cause pelea.</div>
+          </div>
+        </section>
+
+        <section class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-4 shadow-sm space-y-2">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">📜 Historial de esta quincena</h3>
+          <div class="space-y-2">${histHtml}</div>
+        </section>
+      `;
+    }
+
     function setNav(tab) {
       currentNav = tab;
       $("tabViewTurno").classList.toggle("hidden", tab !== "turno");
       $("tabViewMeds").classList.toggle("hidden", tab !== "meds");
       $("tabViewTodos").classList.toggle("hidden", tab !== "todos");
+      $("tabViewReglamento").classList.toggle("hidden", tab !== "reglamento");
+      if (tab === "reglamento") renderReglamentoTab();
       document.querySelectorAll(".nav-btn").forEach((b) => {
         const active = b.dataset.nav === tab;
         b.className = active
@@ -1790,8 +2411,40 @@
           }
         });
         renderAll();
+        // 0) Reloj de descanso personal del trabajador
+        if (onWorkerBreak && breakStartMs > 0) {
+          const elSec = Math.floor((Date.now() - breakStartMs) / 1000);
+          const elMin = Math.floor(elSec / 60);
+          if ($("breakElapsedTxt")) {
+            $("breakElapsedTxt").textContent = `${String(elMin).padStart(2, "0")}:${String(elSec % 60).padStart(2, "0")} / ${breakAllowedMin}:00`;
+          }
+          if (elMin >= breakAllowedMin && !breakOverrunWarned) {
+            breakOverrunWarned = true;
+            showVeli("alert", `Ya cumpliste tus ${breakAllowedMin} min de descanso autorizado. ¡Recuerda marcar 🔄 Vuelve descanso!`, "Voy volviendo");
+          }
+          if (elMin >= breakAllowedMin + 3 && !breakOverrunFaulted) {
+            breakOverrunFaulted = true;
+            recordLocalFault("exceso_descanso", `Excedió descanso autorizado (${elMin}m / ${breakAllowedMin}m)`);
+            showVeli("stern", `Superaste tu descanso de ${breakAllowedMin} min (${elMin} min). Se registró 1 falta quincenal.`, "Entendido");
+          }
+        }
+        // 1) Regla de puntualidad: 1.ª sesión <= 10 min tras Hora Convocada
+        if (hasClockedInToday && !onWorkerBreak && !firstSessionStartedToday && !firstSessionCheckedToday && shiftConvocadaHHMM) {
+          const hasDogsInSede = DOGS.some((d) => d.estado === "En ejecución");
+          if (hasDogsInSede) {
+            const partsC = shiftConvocadaHHMM.split(":").map(Number);
+            const nowD = new Date();
+            const convMs = new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate(), partsC[0] || 0, partsC[1] || 0).getTime();
+            if ((Date.now() - convMs) > 10 * 60000) {
+              firstSessionCheckedToday = true;
+              recordLocalFault("impuntualidad", `1.ª sesión con perros no iniciada dentro de 10 min tras hora convocada (${shiftConvocadaHHMM})`);
+              showVeli("stern", `Pasaron más de 10 min desde tu hora convocada (${shiftConvocadaHHMM}) sin iniciar tu 1.ª sesión con perros. Esto genera 1 falta quincenal.`, "Entendido");
+            }
+          }
+        }
+        // 2) Reloj de inactividad de 15 min (se pausa durante descanso, sesión activa o limpieza)
         const hasMyDogs = currentUser && DOGS.some((d) => d.estado === "En ejecución" && d.cuidadorId === currentUser.id);
-        if (hasClockedInToday && !shiftEndedDogs && hasMyDogs && activeSessions.length === 0 && (Date.now() - lastNotifAtMs) >= VELI_RULES.INACTIVITY_MS) {
+        if (hasClockedInToday && !onWorkerBreak && !shiftEndedDogs && hasMyDogs && activeSessions.length === 0 && (Date.now() - lastNotifAtMs) >= VELI_RULES.INACTIVITY_MS) {
           inactivityCount += 1;
           saveInactivityCount();
           lastNotifAtMs = Date.now();
@@ -1802,11 +2455,19 @@
             countInShift: inactivityCount,
             hora: nowHHMM()
           });
-          const mood = inactivityCount >= 2 ? "stern" : "alert";
-          showVeli(mood, `Llevas 15 min sin registrar notificaciones (aviso #${inactivityCount} en este turno). Recuerda reportar la actividad de tus perros.`, "Entendido", {
-            allowReason: true,
-            faultType: "inactividad_15min"
-          });
+          if (inactivityCount >= 3) {
+            recordLocalFault("inactividad_3_avisos", `Acumuló ${inactivityCount} avisos de 15 min de inactividad en el turno`);
+            showVeli("stern", `Acumulaste ${inactivityCount} avisos de 15 min sin actividad en este turno. Esto genera 1 falta quincenal.`, "Entendido", {
+              allowReason: true,
+              faultType: "inactividad_3_avisos"
+            });
+          } else {
+            const mood = inactivityCount >= 2 ? "stern" : "alert";
+            showVeli(mood, `Llevas 15 min sin registrar notificaciones (aviso ${inactivityCount}/3 en este turno). Recuerda reportar la actividad de tus perros.`, "Entendido", {
+              allowReason: true,
+              faultType: "inactividad_15min"
+            });
+          }
         }
       }, 60000);
       setNav("turno");
@@ -1851,7 +2512,7 @@
         b.addEventListener("click", () => {
           subFilter = b.dataset.sub;
           document.querySelectorAll(".sub-filter-btn").forEach((x) => {
-            x.className = x.dataset.sub === subFilter ? "sub-filter-btn py-2 rounded-xl text-xs font-bold bg-zinc-900 dark:bg-red-700 text-white" : "sub-filter-btn py-2 rounded-xl text-xs font-bold text-zinc-600 dark:text-zinc-400";
+            x.className = x.dataset.sub === subFilter ? "sub-filter-btn py-2 rounded-xl text-[11px] font-bold bg-zinc-900 dark:bg-red-700 text-white" : "sub-filter-btn py-2 rounded-xl text-[11px] font-bold text-zinc-600 dark:text-zinc-400";
           });
           renderDecks();
         });
@@ -1880,6 +2541,22 @@
         $("modalPickAddDog").classList.remove("hidden");
       });
       $("btnClosePickAddDog").addEventListener("click", () => $("modalPickAddDog").classList.add("hidden"));
+      $("btnClosePickSessType").addEventListener("click", () => { pendingStartEvId = null; $("modalPickSessType").classList.add("hidden"); });
+      $("btnCancelSwitchSess").addEventListener("click", () => { pendingSwitchCtx = null; $("modalConfirmSwitchSess").classList.add("hidden"); });
+      $("btnOkSwitchSess").addEventListener("click", () => {
+        $("modalConfirmSwitchSess").classList.add("hidden");
+        if (!pendingSwitchCtx) return;
+        const s = activeSessions.find((x) => x.evId === pendingSwitchCtx.evId);
+        const d = DOGS.find((x) => x.evId === pendingSwitchCtx.evId);
+        if (s) {
+          s.tipo = pendingSwitchCtx.nextTipo;
+          if (d) { d.estadoDetalle = "Activo · " + s.tipo; postToApi({ action: "estado_sesion", evId: d.evId, estadoDetalle: d.estadoDetalle }); }
+          markActivityNow();
+          renderFocusMode();
+          showToast(`🔄 Sesión cambiada a ${s.tipo}`);
+        }
+        pendingSwitchCtx = null;
+      });
 
       // Cámara directa en 1 toque (Opción A)
       $("directVidInput").addEventListener("change", async (e) => {
@@ -2054,8 +2731,64 @@
         captureSilentGps();
         $("modalAsistencia").classList.remove("hidden");
       });
-      $("btnOpenAsistencia").addEventListener("click", () => { captureSilentGps(); $("modalAsistencia").classList.remove("hidden"); });
+      $("btnOpenAsistencia").addEventListener("click", () => { captureSilentGps(); refreshAsistVisibility(); $("modalAsistencia").classList.remove("hidden"); });
       $("btnCloseAsist").addEventListener("click", () => $("modalAsistencia").classList.add("hidden"));
+      let asistLimpiezaFotos = [];
+      function refreshAsistVisibility() {
+        const needsSelfie = asistType === "entrada" || asistType === "descanso_fin";
+        $("asistSelfieWrap").classList.toggle("hidden", !needsSelfie);
+        if (!needsSelfie) stopSelfieCam();
+        $("wrapDescansoIni").classList.toggle("hidden", asistType !== "descanso_ini");
+        if (asistType === "descanso_ini" && currentUser) {
+          const myActiveDogs = DOGS.filter((d) => d.estado === "En ejecución" && d.cuidadorId === currentUser.id);
+          $("wrapRelevoDescanso").classList.toggle("hidden", myActiveDogs.length === 0);
+          const others = STAFF.filter((s) => s.id !== currentUser.id);
+          $("asistRelevoSelect").innerHTML = '<option value="">Selecciona compañero en sede...</option>' + others.map((s) => `<option value="${s.id}">${getShortStaffLabel(s)}</option>`).join("");
+        }
+        const needsLimp = asistType === "salida" && $("asistMant").checked;
+        $("asistLimpiezaWrap").classList.toggle("hidden", !needsLimp);
+        $("asistErr").classList.add("hidden");
+      }
+      if ($("btnQuickBackBreak")) {
+        $("btnQuickBackBreak").addEventListener("click", () => {
+          asistType = "descanso_fin";
+          document.querySelectorAll(".asist-type-btn").forEach((x) => {
+            x.className = x.dataset.asist === asistType ? "asist-type-btn py-2.5 rounded-xl text-xs font-bold bg-zinc-900 dark:bg-red-700 text-white" : "asist-type-btn py-2.5 rounded-xl text-xs font-bold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300";
+          });
+          $("wrapHoraConv").classList.add("hidden");
+          $("wrapSalidaExtra").classList.add("hidden");
+          refreshAsistVisibility();
+          $("modalAsistencia").classList.remove("hidden");
+        });
+      }
+      function renderAsistLimpiezaPreviews() {
+        const grid = $("asistLimpGrid");
+        if (!asistLimpiezaFotos.length) { grid.classList.add("hidden"); grid.innerHTML = ""; return; }
+        grid.classList.remove("hidden");
+        grid.innerHTML = asistLimpiezaFotos.map((b64, i) => `
+          <div class="relative w-14 h-14 rounded-xl overflow-hidden border border-zinc-300 dark:border-zinc-700 shrink-0">
+            <img src="${b64}" alt="Limpieza ${i+1}" class="w-full h-full object-cover">
+            <button type="button" data-del-limp="${i}" class="absolute top-0.5 right-0.5 bg-black/75 text-white rounded-full w-4 h-4 text-[10px] leading-none flex items-center justify-center">✕</button>
+          </div>`).join("");
+      }
+      $("asistMant").addEventListener("change", refreshAsistVisibility);
+      $("asistLimpGrid").addEventListener("click", (e) => {
+        const del = e.target.closest("[data-del-limp]");
+        if (!del) return;
+        asistLimpiezaFotos.splice(Number(del.dataset.delLimp), 1);
+        renderAsistLimpiezaPreviews();
+      });
+      async function handleAsistLimpFiles(fl) {
+        if (!fl || !fl.length) return;
+        for (const f of Array.from(fl)) {
+          const c = await compressImageFile(f, 1080);
+          if (c) asistLimpiezaFotos.push(c.data);
+        }
+        $("asistErr").classList.add("hidden");
+        renderAsistLimpiezaPreviews();
+      }
+      $("asistLimpCam").addEventListener("change", (e) => { handleAsistLimpFiles(e.target.files); e.target.value = ""; });
+      $("asistLimpGal").addEventListener("change", (e) => { handleAsistLimpFiles(e.target.files); e.target.value = ""; });
       document.querySelectorAll(".asist-type-btn").forEach((b) => {
         b.addEventListener("click", () => {
           asistType = b.dataset.asist;
@@ -2064,6 +2797,7 @@
           });
           $("wrapHoraConv").classList.toggle("hidden", asistType !== "entrada");
           $("wrapSalidaExtra").classList.toggle("hidden", asistType !== "salida");
+          refreshAsistVisibility();
         });
       });
       let selfieStream = null;
@@ -2116,32 +2850,81 @@
         }
       });
       $("btnGuardarAsist").addEventListener("click", async () => {
+        const needsSelfie = asistType === "entrada" || asistType === "descanso_fin";
+        const needsLimp = asistType === "salida" && $("asistMant").checked;
+        const sf = $("asistSelfie").files && $("asistSelfie").files[0];
+        const myActiveDogsBreak = (asistType === "descanso_ini" && currentUser) ? DOGS.filter((d) => d.estado === "En ejecución" && d.cuidadorId === currentUser.id) : [];
+        const relevoId = asistType === "descanso_ini" ? $("asistRelevoSelect").value : "";
+        if (asistType === "descanso_ini" && myActiveDogsBreak.length > 0 && !relevoId) {
+          $("asistErr").textContent = "Selecciona a qué compañero entregas tus perros activos antes de salir a descanso.";
+          $("asistErr").classList.remove("hidden");
+          return;
+        }
+        if (needsLimp && asistLimpiezaFotos.length === 0) {
+          $("asistErr").textContent = "Como realizaste limpieza, sube al menos 1 foto de prueba antes de marcar tu salida.";
+          $("asistErr").classList.remove("hidden");
+          return;
+        }
+        $("asistErr").classList.add("hidden");
         stopSelfieCam();
         captureSilentGps();
         $("modalAsistencia").classList.add("hidden");
-        const sf = $("asistSelfie").files && $("asistSelfie").files[0];
-        const comp = selfieCapturedB64 ? { data: selfieCapturedB64 } : (sf ? await compressImageFile(sf, 720) : null);
+        const comp = needsSelfie ? (selfieCapturedB64 ? { data: selfieCapturedB64 } : (sf ? await compressImageFile(sf, 720) : null)) : null;
         selfieCapturedB64 = "";
+        const limpBatch = needsLimp ? [...asistLimpiezaFotos] : [];
+        asistLimpiezaFotos = [];
+        renderAsistLimpiezaPreviews();
         if (asistType === "entrada") {
           hasClockedInToday = true;
           shiftEndedDogs = false;
+          onWorkerBreak = false;
+          firstSessionCheckedToday = false;
+          firstSessionStartedToday = activeSessions.length > 0;
           const conv = $("asistHoraConv").value || "23:59";
+          shiftConvocadaHHMM = conv;
           const puntual = nowHHMM() <= conv;
           if (puntual) {
             changeXp(30, null, { skipToast: true, skipStreakVeli: true });
             if ($("veliFloat").classList.contains("hidden")) {
-              showVeli("happy", "¡Llegada puntual con uniforme! Arrancamos con +30 XP.", "¡Con todo!");
+              showVeli("happy", `¡Llegada puntual con uniforme! Recuerda iniciar tu 1.ª sesión con perros máximo 10 min después de las ${conv}.`, "¡Con todo!");
             }
           } else {
-            showToast("🟢 Entrada registrada");
+            recordLocalFault("impuntualidad", `Llegada tardía (${nowHHMM()} > ${conv})`);
+            showVeli("stern", `Llegaste después de tu hora convocada (${conv}). Se registró 1 falta de puntualidad en esta quincena.`, "Entendido");
           }
-        } else {
-          if (asistType === "salida" || $("asistHoraFinPerros").value) shiftEndedDogs = true;
-          if (asistType === "salida") hasClockedInToday = false;
-          showToast("✅ Marca de asistencia guardada");
+        } else if (asistType === "descanso_ini") {
+          const hrsCuidado = Number($("asistHorasCuidado").value || 8);
+          breakAllowedMin = getBreakAllowanceMin(hrsCuidado);
+          breakStartMs = Date.now();
+          onWorkerBreak = true;
+          breakOverrunWarned = false;
+          breakOverrunFaulted = false;
+          if (myActiveDogsBreak.length > 0 && relevoId) {
+            myActiveDogsBreak.forEach((d) => {
+              d.cuidadorId = relevoId;
+              postToApi({ action: "asignar_cuidador", evId: d.evId, cuidadorId: relevoId });
+            });
+          }
+          $("breakTierLabel").textContent = `${breakAllowedMin} min máx.`;
+          $("breakElapsedTxt").textContent = `00:00 / ${breakAllowedMin}:00`;
+          $("workerBreakBanner").classList.remove("hidden");
+          renderAll();
+          showVeli("happy", `Descanso iniciado (${breakAllowedMin} min autorizados). Reloj de inactividad pausado${myActiveDogsBreak.length ? " y perros entregados a " + getStaffName(relevoId) : ""}.`, "¡Buen descanso!");
+        } else if (asistType === "descanso_fin") {
+          onWorkerBreak = false;
+          breakStartMs = 0;
+          $("workerBreakBanner").classList.add("hidden");
+          renderAll();
+          showVeli("happy", "¡Bienvenido/a de vuelta! Estás activo nuevamente. Puedes tomar los perros que necesiten atención (no se reasignan automáticamente los anteriores).", "¡A darle!");
+        } else if (asistType === "salida") {
+          shiftEndedDogs = true;
+          hasClockedInToday = false;
+          onWorkerBreak = false;
+          $("workerBreakBanner").classList.add("hidden");
+          showToast("🏁 Salida registrada. ¡Excelente trabajo hoy!");
         }
         markActivityNow();
-        postToApi({ action: "asistencia", workerId: currentUser.id, tipo: asistType, coords: silentCoords, horaConvocada: $("asistHoraConv").value, horaFinPerros: $("asistHoraFinPerros").value, hizoMant: $("asistMant").checked, selfieBase64: comp ? comp.data : "" });
+        postToApi({ action: "asistencia", workerId: currentUser.id, tipo: asistType, coords: silentCoords, horaConvocada: $("asistHoraConv").value, horaFinPerros: $("asistHoraFinPerros").value, hizoMant: $("asistMant").checked, selfieBase64: comp ? comp.data : "", limpiezaFotos: limpBatch });
       });
 
       // Ficha del perro + cambiar foto
@@ -2196,9 +2979,9 @@
 
       // Pagos multimoneda (ENUM dinámico por divisa)
       const PAGO_METODOS_BY_MONEDA = {
-        VES: ["BDV", "Bancamiga", "Efectivo"],
-        COP: ["Efectivo", "Bancolombia", "Nequi"],
-        USD: ["Efectivo", "Zelle", "Binance", "Zinli"]
+        VES: ["Efectivo"],
+        COP: ["Efectivo"],
+        USD: ["Efectivo"]
       };
       function renderPagoMetodoOptions(selEl, moneda, preferred) {
         const opts = PAGO_METODOS_BY_MONEDA[moneda] || PAGO_METODOS_BY_MONEDA.USD;
@@ -2220,6 +3003,27 @@
         $("pagoRows").appendChild(row);
         recalcPago();
       }
+      
+      let pagoSoloVuelto = false;
+      function setSoloVueltoMode(isV) {
+        pagoSoloVuelto = !!isV;
+        if ($("wrapPagoRec")) $("wrapPagoRec").classList.toggle("hidden", pagoSoloVuelto);
+        if ($("btnModePago")) $("btnModePago").className = !pagoSoloVuelto ? "py-1.5 rounded-xl text-xs font-extrabold bg-emerald-600 text-white" : "py-1.5 rounded-xl text-xs font-bold text-zinc-600 dark:text-zinc-300";
+        if ($("btnModeVuelto")) $("btnModeVuelto").className = pagoSoloVuelto ? "py-1.5 rounded-xl text-xs font-extrabold bg-amber-500 text-zinc-950" : "py-1.5 rounded-xl text-xs font-bold text-zinc-600 dark:text-zinc-300";
+        if (pagoSoloVuelto && $("vueltoRows") && $("vueltoRows").children.length === 0) addVueltoRowHtml("USD");
+      }
+      function addVueltoRowHtml(defM) {
+        const mon = defM || "USD";
+        const row = document.createElement("div");
+        row.className = "vuelto-row grid grid-cols-12 gap-1.5 items-center bg-white dark:bg-zinc-900 p-1.5 rounded-xl border border-amber-200 dark:border-amber-800";
+        row.innerHTML = `<input type="number" step="any" min="0" placeholder="Vuelto" class="vuelto-monto col-span-5 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2 py-1 text-xs bg-zinc-50 dark:bg-zinc-800 font-bold"><select class="vuelto-moneda col-span-4 border border-zinc-300 dark:border-zinc-700 rounded-lg px-1.5 py-1 text-xs bg-zinc-50 dark:bg-zinc-800 font-bold"><option value="USD" ${mon==="USD"?"selected":""}>USD</option><option value="COP" ${mon==="COP"?"selected":""}>COP</option><option value="VES" ${mon==="VES"?"selected":""}>Bs</option></select><span class="col-span-2 text-[10px] font-bold text-zinc-500 text-center">Efec.</span><button type="button" class="del-vuelto-row col-span-1 text-zinc-400 hover:text-red-600 font-bold">✕</button>`;
+        row.querySelector(".del-vuelto-row").addEventListener("click", () => row.remove());
+        $("vueltoRows").appendChild(row);
+      }
+      if ($("btnAddVueltoRow")) $("btnAddVueltoRow").addEventListener("click", () => addVueltoRowHtml("USD"));
+      if ($("btnModePago")) $("btnModePago").addEventListener("click", () => setSoloVueltoMode(false));
+      if ($("btnModeVuelto")) $("btnModeVuelto").addEventListener("click", () => setSoloVueltoMode(true));
+
       function recalcPago() {
         let totUsd = 0;
         document.querySelectorAll(".pago-row").forEach((r) => {
@@ -2240,6 +3044,8 @@
         $("pagoTitle").textContent = `💵 Pago · ${d.nombre}`;
         $("pagoSub").textContent = `Propietario: ${d.propietario || "Cliente"}`;
         $("pagoRows").innerHTML = "";
+        if ($("vueltoRows")) $("vueltoRows").innerHTML = "";
+        setSoloVueltoMode(false);
         addPagoRowHtml("COP", "Efectivo");
         $("pagoConcepto").value = "";
         $("pagoCam").value = "";
@@ -2249,7 +3055,7 @@
         $("modalPago").classList.remove("hidden");
       }
       $("btnClosePago").addEventListener("click", () => $("modalPago").classList.add("hidden"));
-      $("btnAddPagoRow").addEventListener("click", () => addPagoRowHtml("USD", "Binance"));
+      $("btnAddPagoRow").addEventListener("click", () => addPagoRowHtml("USD", "Efectivo"));
       $("pagoRows").addEventListener("input", recalcPago);
       $("pagoRows").addEventListener("change", recalcPago);
       $("pagoRows").addEventListener("click", (e) => { const del = e.target.closest(".del-pago-row"); if (del && document.querySelectorAll(".pago-row").length > 1) { del.closest(".pago-row").remove(); recalcPago(); } });
@@ -2267,12 +3073,19 @@
           const m = parseFloat(r.querySelector(".pago-monto").value) || 0;
           if (m > 0) pagos.push({ monto: m, moneda: r.querySelector(".pago-moneda").value, metodo: r.querySelector(".pago-metodo").value });
         });
-        if (!pagos.length) { $("pagoErr").textContent = "Ingresa al menos un monto válido."; $("pagoErr").classList.remove("hidden"); return; }
+        const vueltos = [];
+        document.querySelectorAll(".vuelto-row").forEach((r) => {
+          const mv = parseFloat(r.querySelector(".vuelto-monto").value) || 0;
+          if (mv > 0) vueltos.push({ monto: mv, moneda: r.querySelector(".vuelto-moneda").value, metodo: "Efectivo" });
+        });
+        if (!pagoSoloVuelto && !pagos.length) { $("pagoErr").textContent = "Ingresa al menos un monto en efectivo."; $("pagoErr").classList.remove("hidden"); return; }
+        if (pagoSoloVuelto && !vueltos.length) { $("pagoErr").textContent = "Ingresa el monto del vuelto entregado en efectivo."; $("pagoErr").classList.remove("hidden"); return; }
+        if (pagoSoloVuelto && !$("pagoConcepto").value.trim()) { $("pagoErr").textContent = "Escribe el detalle/motivo del vuelto suelto."; $("pagoErr").classList.remove("hidden"); return; }
         if (!pagoRespaldoB64) { $("pagoErr").textContent = "La foto del comprobante o billetes es obligatoria."; $("pagoErr").classList.remove("hidden"); return; }
         const d = DOGS.find((x) => x.evId === pagoTargetEvId);
         $("modalPago").classList.add("hidden");
         markActivityNow();
-        postToApi({ action: "registrar_pago_cliente", petId: d ? d.petId : "", petName: d ? d.nombre : "", workerId: currentUser.id, workerName: getShortStaffLabel(currentUser), concepto: $("pagoConcepto").value.trim(), tasaCopUsd: TASA_COP_REF, tasaVesUsd: TASA_VES_REF, respaldoBase64: pagoRespaldoB64, pagos: pagos });
+        postToApi({ action: "registrar_pago_cliente", petId: d ? d.petId : "", petName: d ? d.nombre : "", workerId: currentUser.id, workerName: getShortStaffLabel(currentUser), concepto: $("pagoConcepto").value.trim(), tasaCopUsd: TASA_COP_REF, tasaVesUsd: TASA_VES_REF, respaldoBase64: pagoRespaldoB64, pagos: pagoSoloVuelto ? [] : pagos, vueltos: vueltos, soloVuelto: pagoSoloVuelto });
         changeXp(15, `💵 ¡Pago de ${d ? d.nombre : "cliente"} registrado! +15 XP`);
       });
 
@@ -2280,15 +3093,50 @@
       document.addEventListener("click", (e) => {
         const delCi = e.target.closest(".ci-del-row");
         if (delCi) { delCi.parentElement.remove(); return; }
+        const muerdeBtn = e.target.closest("#btnToggleMuerde");
+        if (muerdeBtn) {
+          const d = DOGS.find((x) => x.evId === muerdeBtn.dataset.ev);
+          if (d) {
+            const opts = ["No", "Precaución", "Sí"];
+            const cur = opts.findIndex((o) => d.muerde.toLowerCase().startsWith(o.toLowerCase().charAt(0)));
+            d.muerde = opts[(cur + 1) % opts.length];
+            openPetProfile(d.evId);
+            postToApi({ action: "actualizar_muerde", petId: d.petId, muerde: d.muerde, workerId: currentUser ? currentUser.id : "" });
+            showToast(`🦷 Muerde de ${d.nombre}: ${d.muerde}`);
+          }
+          return;
+        }
+        const adChip = e.target.closest(".ad-lugar-chip, .ad-motiv-chip, .ad-dist-chip, .ad-cmd-chip, .ad-res-chip");
+        if (adChip) {
+          const isSingle = adChip.classList.contains("ad-lugar-chip") || adChip.classList.contains("ad-motiv-chip") || adChip.classList.contains("ad-dist-chip") || adChip.classList.contains("ad-res-chip");
+          if (isSingle) {
+            const cls = Array.from(adChip.classList).find((c) => c.endsWith("-chip"));
+            document.querySelectorAll("." + cls).forEach((b) => { if (b !== adChip) b.classList.remove("bg-indigo-600", "text-white", "border-indigo-700"); });
+          }
+          adChip.classList.toggle("bg-indigo-600");
+          adChip.classList.toggle("text-white");
+          adChip.classList.toggle("border-indigo-700");
+          return;
+        }
+        const startTypeB = e.target.closest(".start-sess-type-btn");
+        if (startTypeB) {
+          $("modalPickSessType").classList.add("hidden");
+          if (pendingStartEvId) { startOrAddSession(pendingStartEvId, startTypeB.dataset.startTipo); pendingStartEvId = null; }
+          return;
+        }
         const initB = e.target.closest(".init-sess-btn");
-        if (initB) { startOrAddSession(initB.dataset.initSess); return; }
+        if (initB) { openPickSessionTypeModal(initB.dataset.initSess); return; }
         const addSB = e.target.closest(".add-sess-dog-btn");
         if (addSB) { $("modalPickAddDog").classList.add("hidden"); startOrAddSession(addSB.dataset.addSess, "Socialización Canina"); return; }
         const pickB = e.target.closest(".pick-sess-btn");
         if (pickB) {
           const s = activeSessions.find((x) => x.evId === pickB.dataset.ev);
-          const d = DOGS.find((x) => x.evId === pickB.dataset.ev);
-          if (s) { s.tipo = pickB.dataset.pickSess; if (d) { d.estadoDetalle = "Activo · " + s.tipo; postToApi({ action: "estado_sesion", evId: d.evId, estadoDetalle: d.estadoDetalle }); } markActivityNow(); renderFocusMode(); }
+          const nextTipo = pickB.dataset.pickSess;
+          if (s && s.tipo !== nextTipo) {
+            pendingSwitchCtx = { evId: pickB.dataset.ev, nextTipo: nextTipo };
+            $("confirmSwitchTxt").textContent = `Vas a cambiar la sesión de ${s.petName} de "${s.tipo}" a "${nextTipo}".`;
+            $("modalConfirmSwitchSess").classList.remove("hidden");
+          }
           return;
         }
         const endOneB = e.target.closest(".end-one-btn");
@@ -2335,15 +3183,15 @@
         const profB = e.target.closest(".open-profile-btn");
         if (profB) {
           e.stopPropagation();
-          document.querySelectorAll(".pet-peek-photo.is-open").forEach((el) => el.classList.remove("is-open"));
           openPetProfile(profB.dataset.profile);
           return;
         }
         const peekEl = e.target.closest(".pet-peek-photo");
         if (peekEl) {
-          const wasOpen = peekEl.classList.contains("is-open");
-          document.querySelectorAll(".pet-peek-photo.is-open").forEach((el) => el.classList.remove("is-open"));
-          if (!wasOpen) peekEl.classList.add("is-open");
+          const wrap = peekEl.closest(".pet-peek-wrap");
+          const btnProf = wrap ? wrap.querySelector(".open-profile-btn") : null;
+          const evIdTarget = btnProf ? btnProf.dataset.profile : "";
+          openPeekZoom(peekEl, () => { if (evIdTarget) openPetProfile(evIdTarget); });
           return;
         }
         const profB_unused = null;
@@ -2400,5 +3248,26 @@
       syncLiveInit();
     })();
   </script>
+
+  <!-- OVERLAY FLIP CENTRADO PARA FOTO DEL PERRO + SOBRE MÍ -->
+  <div id="petZoomOverlay" class="hidden fixed inset-0 z-50 flex flex-col items-center justify-center p-4 bg-black/75 backdrop-blur-[2px] transition-opacity duration-200 opacity-0">
+    <div class="relative flex flex-col items-center">
+      <div id="petZoomBox" class="w-[min(78vw,310px)] h-[min(78vw,310px)] rounded-3xl overflow-hidden border-4 border-white shadow-2xl bg-zinc-900 will-change-transform cursor-pointer flex items-center justify-center">
+        <img id="petZoomImg" src="" alt="" class="w-full h-full object-cover">
+        <div id="petZoomFallback" class="hidden w-full h-full flex flex-col items-center justify-center text-white select-none p-4 text-center">
+          <div id="petZoomInitial" class="text-7xl font-black drop-shadow">🐾</div>
+          <div id="petZoomFallbackName" class="mt-2 text-base font-extrabold tracking-tight drop-shadow"></div>
+          <div class="text-[11px] font-semibold opacity-80 mt-0.5">Sin foto registrada</div>
+        </div>
+      </div>
+      <div id="petZoomActions" class="mt-4 flex flex-col items-center gap-1.5 transition-opacity duration-200 opacity-0">
+        <button id="btnZoomSobreMi" type="button" class="bg-red-700 hover:bg-red-600 active:scale-95 text-white font-extrabold text-sm px-6 py-2.5 rounded-full shadow-xl border-2 border-white/90 flex items-center gap-2">
+          <span>🐾</span><span>Sobre mí</span>
+        </button>
+        <span class="text-[11px] font-semibold text-white/80">Toca la foto para volver</span>
+      </div>
+    </div>
+  </div>
+
 </body>
 </html>
