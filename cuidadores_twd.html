@@ -774,6 +774,23 @@
     </div>
   </div>
 
+
+  <!-- MODAL BITÁCORA DEL DÍA (CAMBIO DE TURNO + EDICIÓN PUNTUAL) -->
+  <div id="modalDogHistory" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white dark:bg-zinc-900 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-4 shadow-2xl space-y-3 max-h-[88vh] flex flex-col">
+      <div class="flex items-center justify-between shrink-0">
+        <div>
+          <h3 id="histDogTitle" class="text-base font-black text-zinc-900 dark:text-white">📜 Bitácora de hoy</h3>
+          <p class="text-[11px] text-zinc-500">Para relevos de turno y evitar repetir sesiones</p>
+        </div>
+        <button id="btnCloseHist" type="button" class="text-zinc-400 hover:text-zinc-700 font-bold text-lg px-2">✕</button>
+      </div>
+      <div id="histSummaryBar" class="grid grid-cols-4 gap-1.5 text-center shrink-0"></div>
+      <div id="histTimeline" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
+      <div class="text-[10px] text-zinc-400 text-center shrink-0">Solo puedes editar notas de tus propios registros de hoy (hora y tipo están protegidos).</div>
+    </div>
+  </div>
+
   <!-- TOAST -->
   <!-- ==================== MODAL CENTRADO DE VELI ==================== -->
   <div id="veliFloat" class="hidden fixed inset-0 z-[80] bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-5">
@@ -1164,6 +1181,7 @@
       rec.lastLogMs = now;
       markActivityNow();
       if (act === "Sirvo comida") d.comidaServida = true;
+      pushLocalHist(d.evId, act, act, act === "Sirvo comida" ? "Comida" : "Necesidades", 0);
       postToApi({
         action: "notificacion",
         evId: d.evId,
@@ -1437,6 +1455,89 @@
         navigator.serviceWorker.register("./sw.js").catch(() => {});
       });
     }
+
+    let currentHistEvId = null;
+    function pushLocalHist(evId, titulo, nota, tipo, fotosCount) {
+      const d = DOGS.find((x) => x.evId === evId);
+      if (!d) return;
+      if (!Array.isArray(d.historialHoy)) d.historialHoy = [];
+      const now = new Date();
+      const hora = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      d.historialHoy.unshift({
+        id: "loc_" + Date.now(),
+        hora,
+        ms: Date.now(),
+        titulo,
+        nota: nota || titulo,
+        tipo: tipo || "Novedad",
+        workerId: currentUser ? String(currentUser.id) : "",
+        fotosCount: fotosCount || 0
+      });
+    }
+
+    function openDogHistoryModal(evId) {
+      const d = DOGS.find((x) => x.evId === evId);
+      if (!d) return;
+      currentHistEvId = evId;
+      $("histDogTitle").textContent = `📜 Bitácora de hoy · ${d.nombre}`;
+      const list = Array.isArray(d.historialHoy) ? d.historialHoy : [];
+      const cntSess = list.filter((h) => /entra a descanso|socializ|paseo|juego|entren|baño/i.test(h.titulo || "")).length;
+      const cntPipi = list.filter((h) => /pip[ií]/i.test(h.titulo || "")).length;
+      const cntPupu = list.filter((h) => /pup[uú]/i.test(h.titulo || "")).length;
+      const cntAgua = list.filter((h) => /agua/i.test(h.titulo || "")).length;
+      $("histSummaryBar").innerHTML = [
+        ["🏃", cntSess, "Sesiones"],
+        ["💧", cntPipi, "Pipí"],
+        ["💩", cntPupu, "Pupú"],
+        ["🥛", cntAgua, "Agua"]
+      ].map(([ico, val, lbl]) => `
+        <div class="bg-zinc-100 dark:bg-zinc-800 rounded-xl py-1.5 px-1">
+          <div class="text-xs font-black text-zinc-900 dark:text-white">${ico} ${val}</div>
+          <div class="text-[9px] text-zinc-500 font-bold uppercase">${lbl}</div>
+        </div>
+      `).join("");
+
+      if (!list.length) {
+        $("histTimeline").innerHTML = '<div class="text-center text-xs text-zinc-400 py-8">Todavía no hay registros para este perro hoy.</div>';
+      } else {
+        $("histTimeline").innerHTML = list.map((h) => {
+          const isMine = currentUser && String(h.workerId) === String(currentUser.id);
+          const isLocked = /alerta|inicia el servicio|entregado/i.test(h.titulo || "") || /alerta/i.test(h.tipo || "") || String(h.id).startsWith("loc_");
+          const canEdit = isMine && !isLocked;
+          return `
+            <div class="bg-zinc-50 dark:bg-zinc-800/70 border border-zinc-200 dark:border-zinc-700 rounded-2xl p-2.5 space-y-1">
+              <div class="flex items-center justify-between gap-2 text-[11px]">
+                <span class="font-extrabold text-zinc-900 dark:text-white">🕒 ${h.hora} · ${h.titulo}</span>
+                <span class="text-[10px] font-bold text-zinc-500">${getStaffName(h.workerId)}${h.fotosCount ? ` · 📸${h.fotosCount}` : ""}</span>
+              </div>
+              ${h.nota && h.nota !== h.titulo ? `<div class="text-xs text-zinc-700 dark:text-zinc-300 leading-snug">${h.nota}</div>` : ""}
+              ${canEdit ? `<div class="flex justify-end pt-0.5"><button type="button" data-edit-hist="${h.id}" class="edit-hist-btn text-[10px] font-extrabold text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/40 px-2 py-0.5 rounded-lg">✏️ Editar nota</button></div>` : ""}
+            </div>
+          `;
+        }).join("");
+      }
+      $("modalDogHistory").classList.remove("hidden");
+    }
+
+    $("btnCloseHist").addEventListener("click", () => $("modalDogHistory").classList.add("hidden"));
+    document.addEventListener("click", (e) => {
+      const ob = e.target.closest(".open-hist-btn");
+      if (ob) { openDogHistoryModal(ob.dataset.openHist); return; }
+      const eb = e.target.closest(".edit-hist-btn");
+      if (eb && currentHistEvId) {
+        const d = DOGS.find((x) => x.evId === currentHistEvId);
+        const item = d && Array.isArray(d.historialHoy) ? d.historialHoy.find((x) => String(x.id) === String(eb.dataset.editHist)) : null;
+        if (!item) return;
+        const nueva = prompt(`Editar nota de "${item.titulo}" (${item.hora}):\n(La hora y el tipo no se modifican)`, item.nota || "");
+        if (nueva === null) return;
+        item.nota = nueva.trim();
+        openDogHistoryModal(currentHistEvId);
+        renderAll();
+        postToApi({ action: "editar_notificacion", notifId: item.id, workerId: currentUser.id, nota: item.nota, petName: d.nombre });
+        showToast("✏️ Nota actualizada");
+      }
+    });
+
     window.addEventListener("online", () => { updateOfflineBadge(); flushOfflineQueue(); });
     window.addEventListener("offline", () => { updateOfflineBadge(); });
     setInterval(() => { if (navigator.onLine) flushOfflineQueue(); }, 25000);
@@ -1752,6 +1853,24 @@
               </div>
             </div>
             <div class="text-[11px] text-zinc-500 dark:text-zinc-400 font-medium truncate">${d.horaIni}–${d.horaFin} · ${svcShort}${ubicTxt} · <b class="text-zinc-800 dark:text-zinc-200">${d.estadoDetalle}</b></div>
+            ${(() => {
+              const hList = Array.isArray(d.historialHoy) ? d.historialHoy : [];
+              const cntSess = hList.filter((h) => /entra a descanso|socializ|paseo|juego|entren|baño/i.test(h.titulo || "")).length;
+              const cntPipi = hList.filter((h) => /pip[ií]/i.test(h.titulo || "")).length;
+              const cntPupu = hList.filter((h) => /pup[uú]/i.test(h.titulo || "")).length;
+              const cntCom = hList.filter((h) => /comida|comi[óo]/i.test(h.titulo || "")).length;
+              const parts = [];
+              if (cntSess) parts.push(`${cntSess} ses.`);
+              if (cntPipi) parts.push(`${cntPipi}💧`);
+              if (cntPupu) parts.push(`${cntPupu}💩`);
+              if (cntCom) parts.push(`🍽️`);
+              const lastH = hList[0];
+              const resumen = parts.length ? parts.join(" · ") : (lastH ? `${lastH.hora} ${lastH.titulo}` : "Sin registros aún");
+              return `<button type="button" data-open-hist="${d.evId}" class="open-hist-btn w-full text-left flex items-center justify-between gap-2 bg-zinc-50 dark:bg-zinc-800/80 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700 rounded-xl px-2.5 py-1 text-[10px] font-bold text-zinc-600 dark:text-zinc-300 transition">
+                <span class="truncate">📜 Bitácora hoy (${hList.length}): ${resumen}</span>
+                <span class="shrink-0 text-red-700 dark:text-red-400">Ver ›</span>
+              </button>`;
+            })()}
             ${controlsHtml}
           </article>
         </div>
@@ -1941,6 +2060,7 @@
           d.alerta65Enviada = false;
           d.alerta80Enviada = false;
         }
+        pushLocalHist(sess.evId, "Entra a descanso", finalNota, "Novedad", endSessPendingFiles.length);
         postToApi({ action: "notificacion", evId: sess.evId, petId: d ? d.petId : "", petName: sess.petName, svcId: d && d.svcId ? d.svcId : "a132bffd", workerId: currentUser.id, notificacion: "Entra a descanso", nota: finalNota, tipoNotif: "Novedad", nuevoEstadoDetalle: "Entra a descanso", files: endSessPendingFiles });
       });
 
