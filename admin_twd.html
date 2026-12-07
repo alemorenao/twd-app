@@ -22,22 +22,61 @@
   <script>
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     window._twdOsInited = false;
-    window.twdInitPush = function (workerId, promptUser) {
-      if (window.location.protocol !== "https:") return;
+    window.twdInitPush = function (workerId, promptUser, onStatus) {
+      var report = function (ok, msg) {
+        if (typeof onStatus === "function") onStatus(ok, msg);
+      };
+      if (window.location.protocol !== "https:") {
+        report(false, "Push requiere HTTPS (app.thewalkingdogvzla.com).");
+        return;
+      }
+      var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+      var isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+      if (promptUser && isIOS && !isStandalone) {
+        report(false, "En iPhone debes instalar la app (Compartir → Agregar a pantalla de inicio) y abrirla desde el ícono.");
+        return;
+      }
+      if (promptUser && typeof Notification !== "undefined" && Notification.permission === "denied") {
+        report(false, "Notificaciones bloqueadas en el navegador. Actívalas en los ajustes del sitio.");
+        return;
+      }
       window.OneSignalDeferred.push(async function (OneSignal) {
         try {
           if (!window._twdOsInited) {
             window._twdOsInited = true;
             await OneSignal.init({
               appId: "8e06ef61-1ddd-4729-9ade-1834965ef426",
-              notifyButton: { enable: false }
+              notifyButton: { enable: false },
+              allowLocalhostAsSecureOrigin: false
             });
           }
-          if (workerId) await OneSignal.login(String(workerId));
-          if (promptUser && OneSignal.Notifications && !OneSignal.Notifications.permission) {
-            await OneSignal.Notifications.requestPermission();
+          if (promptUser) {
+            if (OneSignal.Notifications && !OneSignal.Notifications.permission) {
+              await OneSignal.Notifications.requestPermission();
+            }
+            if (OneSignal.User && OneSignal.User.PushSubscription && !OneSignal.User.PushSubscription.optedIn) {
+              await OneSignal.User.PushSubscription.optIn();
+            }
           }
-        } catch (e) {}
+          if (workerId) {
+            await OneSignal.login(String(workerId));
+          }
+          if (promptUser) {
+            var perm = OneSignal.Notifications ? OneSignal.Notifications.permission : false;
+            var opted = OneSignal.User && OneSignal.User.PushSubscription ? OneSignal.User.PushSubscription.optedIn : false;
+            var subId = OneSignal.User && OneSignal.User.PushSubscription ? OneSignal.User.PushSubscription.id : "";
+            if (perm && opted && subId) {
+              report(true, "✅ Push activo · ID: " + String(subId).slice(0, 8) + "… (Usuario " + (workerId || "") + ")");
+            } else if (!perm) {
+              report(false, "Permiso no concedido. Acepta las notificaciones cuando aparezca el aviso.");
+            } else {
+              report(false, "Permiso concedido, pero sin ID de suscripción aún. Recarga la app y pulsa 🔔 de nuevo.");
+            }
+          }
+        } catch (e) {
+          console.error("OneSignal error:", e);
+          if (promptUser) report(false, "Error OneSignal: " + (e && e.message ? e.message : String(e)));
+        }
       });
     };
     (function () {
@@ -118,6 +157,34 @@
         </div>
       </section>
 
+      <!-- ==================== TAB: OPERACIÓN HOY ==================== -->
+      <section id="tab-operacion" class="tab-panel hidden space-y-3.5">
+        <div class="bg-white dark:bg-zinc-900 rounded-3xl p-3.5 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-black">📡 Operación en Vivo (Hoy)</h2>
+              <p id="opsSubLbl" class="text-[11px] text-zinc-500">Todos los servicios activos y programados de hoy</p>
+            </div>
+            <button id="btnOpsSync" type="button" class="px-2.5 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-[11px] font-extrabold">↻ Actualizar</button>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5">
+            <a href="./cuidadores_twd.html" class="py-2 px-1.5 rounded-2xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-center text-[10px] font-extrabold text-red-800 dark:text-red-300">🐾 Cuidadores</a>
+            <a href="./paseadores_twd.html" class="py-2 px-1.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-center text-[10px] font-extrabold text-emerald-800 dark:text-emerald-300">🐕 Paseadores</a>
+            <a href="./traslados_twd.html" class="py-2 px-1.5 rounded-2xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900 text-center text-[10px] font-extrabold text-sky-800 dark:text-sky-300">🚐 Traslados</a>
+            <a href="./atencion_twd.html" class="py-2 px-1.5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-center text-[10px] font-extrabold text-amber-800 dark:text-amber-300">💬 Atención</a>
+          </div>
+          <div class="flex gap-1 overflow-x-auto pb-0.5">
+            <button type="button" data-op-cat="todos" class="op-cat-btn shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-zinc-900 text-white dark:bg-red-700">Todos</button>
+            <button type="button" data-op-cat="sede" class="op-cat-btn shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-zinc-100 dark:bg-zinc-800">🐾 Sede</button>
+            <button type="button" data-op-cat="paseos" class="op-cat-btn shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-zinc-100 dark:bg-zinc-800">🐕 Paseos</button>
+            <button type="button" data-op-cat="traslados" class="op-cat-btn shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-zinc-100 dark:bg-zinc-800">🚐 Traslados</button>
+            <button type="button" data-op-cat="escuela" class="op-cat-btn shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-zinc-100 dark:bg-zinc-800">🎓 Escuela</button>
+            <button type="button" data-op-cat="banos" class="op-cat-btn shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-zinc-100 dark:bg-zinc-800">🛁 Baños</button>
+          </div>
+          <div id="opsLiveList" class="space-y-1.5"></div>
+        </div>
+      </section>
+
       <!-- ==================== TAB 2: NÓMINA Y FALTAS ==================== -->
       <section id="tab-nomina" class="tab-panel hidden space-y-3.5">
         <div class="bg-white dark:bg-zinc-900 rounded-3xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-3">
@@ -173,13 +240,21 @@
               <div id="cobrosTotUsd" class="text-lg font-black text-emerald-700 dark:text-emerald-400">$0.00</div>
             </div>
           </div>
-          <input id="cobroSearch" type="search" placeholder="Buscar cliente..." class="w-full border border-zinc-300 dark:border-zinc-700 rounded-2xl px-3.5 py-2 text-xs bg-zinc-50 dark:bg-zinc-800">
+          <input id="cobroSearch" type="search" placeholder="Buscar por cliente o perro (ej. Brayan o Ozu)..." class="w-full border border-zinc-300 dark:border-zinc-700 rounded-2xl px-3.5 py-2 text-xs bg-zinc-50 dark:bg-zinc-800">
           <div id="cobrosList" class="space-y-2"></div>
         </div>
       </section>
 
       <!-- ==================== TAB 4: CAJA ==================== -->
       <section id="tab-caja" class="tab-panel hidden space-y-3.5">
+        <div class="flex items-center justify-between gap-2 bg-white dark:bg-zinc-900 rounded-3xl p-3.5 border border-zinc-200 dark:border-zinc-800 shadow-xs">
+          <div>
+            <div class="text-xs font-black text-zinc-900 dark:text-white">Gastos operativos del día a día</div>
+            <div class="text-[11px] text-zinc-500">Gasolina, insumos, mantenimiento, servicios (sin nómina)</div>
+          </div>
+          <button id="btnOpenExpense" type="button" class="shrink-0 px-3.5 py-2 rounded-2xl bg-red-700 hover:bg-red-800 active:scale-95 text-white text-xs font-extrabold shadow-sm">➖ Registrar Egreso</button>
+        </div>
+
         <div class="bg-white dark:bg-zinc-900 rounded-3xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-3">
           <div class="flex items-center justify-between">
             <h2 class="text-sm font-black">🏦 Flujo por Método y Moneda (Mes)</h2>
@@ -282,6 +357,9 @@
           <button type="button" data-tab="graficas" class="tab-btn flex flex-col items-center justify-center gap-1 py-2.5 px-2 rounded-2xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-[11px] font-extrabold">
             <span class="text-xl leading-none">📈</span><span>Gráficas</span>
           </button>
+          <button type="button" data-tab="operacion" class="tab-btn flex flex-col items-center justify-center gap-1 py-2.5 px-2 rounded-2xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-[11px] font-extrabold">
+            <span class="text-xl leading-none">📡</span><span>Operación</span>
+          </button>
           <button type="button" data-tab="equipo" class="tab-btn flex flex-col items-center justify-center gap-1 py-2.5 px-2 rounded-2xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-[11px] font-extrabold">
             <span class="text-xl leading-none">🏆</span><span>Equipo</span>
           </button>
@@ -301,6 +379,67 @@
   </div>
 
   <!-- MODAL REGISTRAR PAGO A TRABAJADOR -->
+  <div id="modalExpense" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white dark:bg-zinc-900 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-4 shadow-2xl space-y-3 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-black">🧾 Registrar Egreso Operativo</h3>
+        <button id="btnCloseExp" type="button" class="text-zinc-400 hover:text-zinc-700 font-bold text-lg px-2">✕</button>
+      </div>
+      <div class="space-y-2.5">
+        <div>
+          <label class="block text-[11px] font-bold text-zinc-500 mb-1">Categoría</label>
+          <select id="expCat" class="w-full border border-zinc-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs font-bold bg-zinc-50 dark:bg-zinc-800">
+            <option value="Gasolina">⛽ Gasolina / Transporte</option>
+            <option value="Insumos y Limpieza">🧹 Insumos y Limpieza</option>
+            <option value="Mantenimiento">🔧 Mantenimiento / Jardinería</option>
+            <option value="Servicios">💡 Servicios (Luz / Agua / Internet)</option>
+            <option value="Comida y Veterinaria">🐾 Comida / Veterinaria</option>
+            <option value="Bancos y Comisiones">🏦 Comisiones / Cuota Zelle</option>
+            <option value="Alquiler y Sede">🏠 Alquiler / Sede</option>
+            <option value="Otros">📦 Otros gastos</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-zinc-500 mb-1">Concepto / Detalle</label>
+          <input id="expNota" type="text" placeholder="Ej. Gasolina camioneta, 4 desinfectantes, jardinero..." class="w-full border border-zinc-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs bg-zinc-50 dark:bg-zinc-800">
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-[11px] font-bold text-zinc-500 mb-1">Monto</label>
+            <input id="expMonto" type="number" step="0.01" placeholder="0.00" class="w-full border border-zinc-300 dark:border-zinc-700 rounded-xl px-2.5 py-2 text-xs font-black bg-zinc-50 dark:bg-zinc-800">
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-zinc-500 mb-1">Moneda</label>
+            <select id="expMoneda" class="w-full border border-zinc-300 dark:border-zinc-700 rounded-xl px-2 py-2 text-xs font-bold bg-zinc-50 dark:bg-zinc-800">
+              <option value="USD">USD</option>
+              <option value="COP">COP</option>
+              <option value="VES">VES</option>
+              <option value="USDT">USDT</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-zinc-500 mb-1">Método</label>
+            <select id="expMetodo" class="w-full border border-zinc-300 dark:border-zinc-700 rounded-xl px-2 py-2 text-xs font-bold bg-zinc-50 dark:bg-zinc-800">
+              <option value="Efectivo">Efectivo</option>
+              <option value="Bdv">Pago Móvil (Bdv)</option>
+              <option value="Bancolombia">Bancolombia</option>
+              <option value="Bancolombia Eliana">Bancolombia Eliana</option>
+              <option value="Binance">Binance</option>
+              <option value="Zelle">Zelle</option>
+              <option value="Transferencia">Transferencia</option>
+            </select>
+          </div>
+        </div>
+        <div id="expEqUsd" class="text-[11px] font-extrabold text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/30 rounded-xl px-3 py-1.5">Equivalente: $0.00 USD</div>
+        <div>
+          <label class="block text-[11px] font-bold text-zinc-500 mb-1">Comprobante (foto o captura)</label>
+          <input id="expPhoto" type="file" accept="image/*" class="w-full text-xs">
+        </div>
+        <button id="btnConfirmExp" type="button" class="w-full py-2.5 rounded-2xl bg-red-700 hover:bg-red-800 text-white font-extrabold text-xs shadow-sm">Guardar Egreso en TWD APP</button>
+      </div>
+    </div>
+  </div>
+
   <div id="modalPayStaff" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-white dark:bg-zinc-900 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-4 shadow-2xl space-y-3 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
@@ -742,7 +881,14 @@
       const all = DATA.cobranza || [];
       const cleanTot = all.filter((c) => !c.anomalo).reduce((a, c) => a + Number(c.saldoUsd || 0), 0);
       $("cobrosTotUsd").textContent = fmtUsd(cleanTot);
-      const list = all.filter((c) => !q || (c.nombre || "").toLowerCase().includes(q));
+      const normTxt = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      const qn = normTxt(q);
+      const getPetsLabel = (c) => {
+        if (c.mascotas) return c.mascotas;
+        const m = String(c.mensaje || "").match(/servicios de \*([^*]+)\*/i);
+        return m ? m[1] : "";
+      };
+      const list = all.filter((c) => !qn || normTxt(c.nombre).includes(qn) || normTxt(getPetsLabel(c)).includes(qn) || normTxt(c.mensaje).includes(qn));
       $("cobrosList").innerHTML = list.map((c) => `
         <div class="bg-zinc-50 dark:bg-zinc-800/70 border ${c.anomalo ? "border-red-400 bg-red-50/40 dark:bg-red-950/20" : "border-zinc-200 dark:border-zinc-700"} rounded-2xl p-3 space-y-1.5">
           <div class="flex items-start justify-between gap-2">
@@ -825,6 +971,43 @@
       renderCaja();
       renderGraficas();
       renderEquipo();
+      renderOperacion();
+    }
+
+    let opCatFilter = "todos";
+    function renderOperacion() {
+      const box = $("opsLiveList");
+      if (!box) return;
+      const all = Array.isArray(DATA.operacionHoy) ? DATA.operacionHoy : [];
+      const list = opCatFilter === "todos" ? all : all.filter((x) => x.categoria === opCatFilter);
+      const cntSede = all.filter((x) => x.categoria === "sede").length;
+      const cntPas = all.filter((x) => x.categoria === "paseos").length;
+      const cntTr = all.filter((x) => x.categoria === "traslados").length;
+      const cntEsc = all.filter((x) => x.categoria === "escuela").length;
+      const cntBan = all.filter((x) => x.categoria === "banos").length;
+      if ($("opsSubLbl")) {
+        $("opsSubLbl").textContent = `🐾 ${cntSede} sede · 🐕 ${cntPas} paseos · 🚐 ${cntTr} trasl. · 🎓 ${cntEsc} escuela · 🛁 ${cntBan} baños`;
+      }
+      if (!list.length) {
+        box.innerHTML = `<div class="text-xs text-zinc-400 text-center py-6">${all.length ? "Sin servicios en esta categoría hoy." : "Pulsa ↻ Actualizar para sincronizar la operación en vivo de hoy."}</div>`;
+        return;
+      }
+      const catIcon = { sede: "🐾", paseos: "🐕", traslados: "🚐", escuela: "🎓", banos: "🛁" };
+      const estBadge = (e) => {
+        const l = String(e || "").toLowerCase();
+        if (l.includes("ejecuc") || l.includes("curso") || l.includes("activo")) return "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300";
+        if (l.includes("complet")) return "bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300";
+        return "bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300";
+      };
+      box.innerHTML = list.map((o) => `
+        <div class="flex items-center justify-between gap-2 bg-zinc-50 dark:bg-zinc-800/70 border border-zinc-200 dark:border-zinc-700 rounded-2xl px-3 py-2 text-xs">
+          <div class="min-w-0">
+            <div class="font-black text-zinc-900 dark:text-white truncate">${catIcon[o.categoria] || "📌"} ${o.mascota} <span class="font-semibold text-zinc-500">· ${o.servicio}</span></div>
+            <div class="text-[11px] text-zinc-500 truncate">🕒 ${o.horaIni || "--:--"}${o.horaFin ? " – " + o.horaFin : ""} · 👤 ${o.encargado}</div>
+          </div>
+          <span class="shrink-0 px-2 py-0.5 rounded-lg text-[10px] font-extrabold ${estBadge(o.estado)}">${o.estado}</span>
+        </div>
+      `).join("");
     }
 
     async function syncLive() {
@@ -905,7 +1088,19 @@
 
     $("btnTheme").addEventListener("click", () => applyTheme(!document.documentElement.classList.contains("dark")));
     $("btnRefresh").addEventListener("click", syncLive);
-    if ($("btnAdminPush")) $("btnAdminPush").addEventListener("click", () => { if (window.twdInitPush) window.twdInitPush(OWNER_ID, true); showToast("🔔 Solicitando permiso de notificaciones..."); });
+    if ($("btnOpsSync")) $("btnOpsSync").addEventListener("click", syncLive);
+    document.querySelectorAll(".op-cat-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        opCatFilter = b.dataset.opCat || "todos";
+        document.querySelectorAll(".op-cat-btn").forEach((x) => {
+          x.className = x.dataset.opCat === opCatFilter
+            ? "op-cat-btn shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-zinc-900 text-white dark:bg-red-700"
+            : "op-cat-btn shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-zinc-100 dark:bg-zinc-800";
+        });
+        renderOperacion();
+      });
+    });
+    if ($("btnAdminPush")) $("btnAdminPush").addEventListener("click", () => { showToast("🔔 Verificando suscripción Push..."); if (window.twdInitPush) window.twdInitPush(OWNER_ID, true, (ok, msg) => showToast(msg)); });
     $("btnSwitchRole").addEventListener("click", () => { window.location.href = "./index.html"; });
     $("btnLogout").addEventListener("click", () => {
       try { sessionStorage.removeItem("twd_portal_session_v1"); localStorage.removeItem("twd_portal_remember_v1"); } catch (e) {}
@@ -1007,6 +1202,72 @@
       } catch (e) {}
     });
 
+
+    let expPhotoB64 = "";
+    function updateExpEq() {
+      const m = Number($("expMonto").value || 0);
+      const mon = $("expMoneda").value;
+      const tasa = mon === "COP" ? (DATA.tasas.cop || 3490) : (mon === "VES" ? (DATA.tasas.ves || 1094) : 1);
+      const usd = m > 0 ? Math.round((m / tasa) * 100) / 100 : 0;
+      $("expEqUsd").textContent = `Equivalente: ${fmtUsd(usd)} USD` + (mon !== "USD" && mon !== "USDT" ? ` (tasa ${tasa})` : "");
+    }
+    if ($("btnOpenExpense")) {
+      $("btnOpenExpense").addEventListener("click", () => {
+        $("expMonto").value = "";
+        $("expNota").value = "";
+        $("expPhoto").value = "";
+        expPhotoB64 = "";
+        updateExpEq();
+        $("modalExpense").classList.remove("hidden");
+      });
+    }
+    $("btnCloseExp").addEventListener("click", () => $("modalExpense").classList.add("hidden"));
+    $("expMonto").addEventListener("input", updateExpEq);
+    $("expMoneda").addEventListener("change", updateExpEq);
+    $("expPhoto").addEventListener("change", (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) { expPhotoB64 = ""; return; }
+      const rd = new FileReader();
+      rd.onload = () => { expPhotoB64 = rd.result; };
+      rd.readAsDataURL(f);
+    });
+    $("btnConfirmExp").addEventListener("click", async () => {
+      const cat = $("expCat").value;
+      const detalle = $("expNota").value.trim();
+      const monto = Number($("expMonto").value || 0);
+      const mon = $("expMoneda").value;
+      const met = $("expMetodo").value;
+      if (!detalle) { showToast("Escribe el concepto o detalle del gasto"); return; }
+      if (monto <= 0) { showToast("Ingresa un monto válido"); return; }
+      const tasa = mon === "COP" ? (DATA.tasas.cop || 3490) : (mon === "VES" ? (DATA.tasas.ves || 1094) : 1);
+      const usd = Math.round((monto / tasa) * 100) / 100;
+      const notaFinal = `[${cat}] ${detalle}`;
+      const nowIso = new Date().toISOString().slice(0, 10);
+      if (Array.isArray(DATA.movimientos)) {
+        DATA.movimientos.unshift({ fecha: nowIso, tipo: "Egreso", montoUsd: usd, metodo: met, moneda: mon, nota: notaFinal, entidad: cat });
+      }
+      if (DATA.resumen) {
+        DATA.resumen.egresosMesUsd = Math.round(((DATA.resumen.egresosMesUsd || 0) + usd) * 100) / 100;
+      }
+      $("modalExpense").classList.add("hidden");
+      renderAll();
+      showToast(`✅ Egreso de ${fmtUsd(usd)} guardado`);
+      try {
+        await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "admin_registrar_egreso",
+            ownerId: OWNER_ID,
+            categoria: cat,
+            monto, moneda: mon, metodo: met, tasa,
+            tasaCop: DATA.tasas.cop || 3490,
+            nota: notaFinal,
+            respaldoBase64: expPhotoB64
+          })
+        });
+      } catch (e) {}
+    });
 
     let currentAuditCid = null;
     let currentAuditData = null;
@@ -1210,7 +1471,7 @@
     });
   
     if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => { navigator.serviceWorker.register("./sw.js").catch(() => {}); });
+      window.addEventListener("load", () => { navigator.serviceWorker.register("./OneSignalSDKWorker.js").catch(() => {}); });
     }
   })();
   </script>

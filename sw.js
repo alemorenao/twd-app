@@ -1,4 +1,6 @@
-const CACHE_NAME = "twd-ops-v3";
+importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js");
+
+const CACHE_NAME = "twd-ops-v4";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -59,44 +61,6 @@ self.addEventListener("fetch", (event) => {
         return res;
       }).catch(() => cached);
       return cached || net;
-    })
-  );
-});
-
-// ==================== WEB PUSH NOTIFICATIONS ====================
-self.addEventListener("push", (event) => {
-  let data = { title: "Veli · The Walking Dog", body: "Tienes una nueva alerta operativa.", url: "./cuidadores_twd.html" };
-  try {
-    if (event.data) {
-      const parsed = event.data.json();
-      data = Object.assign(data, parsed);
-    }
-  } catch (e) {
-    if (event.data) data.body = event.data.text();
-  }
-  event.waitUntil(
-    self.registration.showNotification(data.title, {
-      body: data.body,
-      icon: "./icon-192.png",
-      badge: "./icon-192.png",
-      vibrate: [200, 100, 200],
-      data: { url: data.url || "./cuidadores_twd.html" },
-      tag: data.tag || "twd-alert"
-    })
-  );
-});
-
-self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || "./cuidadores_twd.html";
-  event.waitUntil(
-    clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
-      for (const client of list) {
-        if (client.url.includes("cuidadores_twd") || client.url.includes("paseadores_twd")) {
-          return client.focus();
-        }
-      }
-      return clients.openWindow(targetUrl);
     })
   );
 });

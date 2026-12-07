@@ -27,22 +27,61 @@
   <script>
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     window._twdOsInited = false;
-    window.twdInitPush = function (workerId, promptUser) {
-      if (window.location.protocol !== "https:") return;
+    window.twdInitPush = function (workerId, promptUser, onStatus) {
+      var report = function (ok, msg) {
+        if (typeof onStatus === "function") onStatus(ok, msg);
+      };
+      if (window.location.protocol !== "https:") {
+        report(false, "Push requiere HTTPS (app.thewalkingdogvzla.com).");
+        return;
+      }
+      var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+      var isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+      if (promptUser && isIOS && !isStandalone) {
+        report(false, "En iPhone debes instalar la app (Compartir → Agregar a pantalla de inicio) y abrirla desde el ícono.");
+        return;
+      }
+      if (promptUser && typeof Notification !== "undefined" && Notification.permission === "denied") {
+        report(false, "Notificaciones bloqueadas en el navegador. Actívalas en los ajustes del sitio.");
+        return;
+      }
       window.OneSignalDeferred.push(async function (OneSignal) {
         try {
           if (!window._twdOsInited) {
             window._twdOsInited = true;
             await OneSignal.init({
               appId: "8e06ef61-1ddd-4729-9ade-1834965ef426",
-              notifyButton: { enable: false }
+              notifyButton: { enable: false },
+              allowLocalhostAsSecureOrigin: false
             });
           }
-          if (workerId) await OneSignal.login(String(workerId));
-          if (promptUser && OneSignal.Notifications && !OneSignal.Notifications.permission) {
-            await OneSignal.Notifications.requestPermission();
+          if (promptUser) {
+            if (OneSignal.Notifications && !OneSignal.Notifications.permission) {
+              await OneSignal.Notifications.requestPermission();
+            }
+            if (OneSignal.User && OneSignal.User.PushSubscription && !OneSignal.User.PushSubscription.optedIn) {
+              await OneSignal.User.PushSubscription.optIn();
+            }
           }
-        } catch (e) {}
+          if (workerId) {
+            await OneSignal.login(String(workerId));
+          }
+          if (promptUser) {
+            var perm = OneSignal.Notifications ? OneSignal.Notifications.permission : false;
+            var opted = OneSignal.User && OneSignal.User.PushSubscription ? OneSignal.User.PushSubscription.optedIn : false;
+            var subId = OneSignal.User && OneSignal.User.PushSubscription ? OneSignal.User.PushSubscription.id : "";
+            if (perm && opted && subId) {
+              report(true, "✅ Push activo · ID: " + String(subId).slice(0, 8) + "… (Usuario " + (workerId || "") + ")");
+            } else if (!perm) {
+              report(false, "Permiso no concedido. Acepta las notificaciones cuando aparezca el aviso.");
+            } else {
+              report(false, "Permiso concedido, pero sin ID de suscripción aún. Recarga la app y pulsa 🔔 de nuevo.");
+            }
+          }
+        } catch (e) {
+          console.error("OneSignal error:", e);
+          if (promptUser) report(false, "Error OneSignal: " + (e && e.message ? e.message : String(e)));
+        }
       });
     };
     (function () {
@@ -452,7 +491,7 @@
       });
 
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
+        navigator.serviceWorker.register("./OneSignalSDKWorker.js").catch(() => {});
       }
     })();
   })();

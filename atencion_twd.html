@@ -30,22 +30,61 @@
   <script>
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     window._twdOsInited = false;
-    window.twdInitPush = function (workerId, promptUser) {
-      if (window.location.protocol !== "https:") return;
+    window.twdInitPush = function (workerId, promptUser, onStatus) {
+      var report = function (ok, msg) {
+        if (typeof onStatus === "function") onStatus(ok, msg);
+      };
+      if (window.location.protocol !== "https:") {
+        report(false, "Push requiere HTTPS (app.thewalkingdogvzla.com).");
+        return;
+      }
+      var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+      var isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+      if (promptUser && isIOS && !isStandalone) {
+        report(false, "En iPhone debes instalar la app (Compartir → Agregar a pantalla de inicio) y abrirla desde el ícono.");
+        return;
+      }
+      if (promptUser && typeof Notification !== "undefined" && Notification.permission === "denied") {
+        report(false, "Notificaciones bloqueadas en el navegador. Actívalas en los ajustes del sitio.");
+        return;
+      }
       window.OneSignalDeferred.push(async function (OneSignal) {
         try {
           if (!window._twdOsInited) {
             window._twdOsInited = true;
             await OneSignal.init({
               appId: "8e06ef61-1ddd-4729-9ade-1834965ef426",
-              notifyButton: { enable: false }
+              notifyButton: { enable: false },
+              allowLocalhostAsSecureOrigin: false
             });
           }
-          if (workerId) await OneSignal.login(String(workerId));
-          if (promptUser && OneSignal.Notifications && !OneSignal.Notifications.permission) {
-            await OneSignal.Notifications.requestPermission();
+          if (promptUser) {
+            if (OneSignal.Notifications && !OneSignal.Notifications.permission) {
+              await OneSignal.Notifications.requestPermission();
+            }
+            if (OneSignal.User && OneSignal.User.PushSubscription && !OneSignal.User.PushSubscription.optedIn) {
+              await OneSignal.User.PushSubscription.optIn();
+            }
           }
-        } catch (e) {}
+          if (workerId) {
+            await OneSignal.login(String(workerId));
+          }
+          if (promptUser) {
+            var perm = OneSignal.Notifications ? OneSignal.Notifications.permission : false;
+            var opted = OneSignal.User && OneSignal.User.PushSubscription ? OneSignal.User.PushSubscription.optedIn : false;
+            var subId = OneSignal.User && OneSignal.User.PushSubscription ? OneSignal.User.PushSubscription.id : "";
+            if (perm && opted && subId) {
+              report(true, "✅ Push activo · ID: " + String(subId).slice(0, 8) + "… (Usuario " + (workerId || "") + ")");
+            } else if (!perm) {
+              report(false, "Permiso no concedido. Acepta las notificaciones cuando aparezca el aviso.");
+            } else {
+              report(false, "Permiso concedido, pero sin ID de suscripción aún. Recarga la app y pulsa 🔔 de nuevo.");
+            }
+          }
+        } catch (e) {
+          console.error("OneSignal error:", e);
+          if (promptUser) report(false, "Error OneSignal: " + (e && e.message ? e.message : String(e)));
+        }
       });
     };
     (function () {
@@ -193,13 +232,14 @@
           </div>
           <div id="cotPetInfoBar" class="hidden bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 rounded-2xl px-3 py-2 text-[11px] text-emerald-900 dark:text-emerald-200 font-semibold space-y-0.5"></div>
 
-          <!-- 5 Servicios reales (Club y Paseos incluyen modo Plan mensual) -->
-          <div class="grid grid-cols-5 gap-1">
+          <!-- 6 Servicios reales (Club y Paseos incluyen modo Plan mensual) -->
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-1">
             <button type="button" data-cot-svc="club" class="cot-svc-btn py-2 rounded-2xl text-[10px] font-extrabold bg-red-700 text-white">🐾 Club</button>
             <button type="button" data-cot-svc="hospedaje" class="cot-svc-btn py-2 rounded-2xl text-[10px] font-bold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">🏨 Hosp.</button>
             <button type="button" data-cot-svc="paseos" class="cot-svc-btn py-2 rounded-2xl text-[10px] font-bold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">🚶 Paseos</button>
             <button type="button" data-cot-svc="traslados" class="cot-svc-btn py-2 rounded-2xl text-[10px] font-bold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">🚐 Trasl.</button>
             <button type="button" data-cot-svc="banos" class="cot-svc-btn py-2 rounded-2xl text-[10px] font-bold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">🛁 Baños</button>
+            <button type="button" data-cot-svc="escuela" class="cot-svc-btn py-2 rounded-2xl text-[10px] font-bold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">🎓 Escuela</button>
           </div>
 
           <!-- Toggle Por evento vs Plan mensual (solo Club Canino y Paseos) -->
@@ -332,6 +372,27 @@
             <label class="flex items-center gap-2 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
               <input id="cotCasasDistintas" type="checkbox" class="w-4 h-4 accent-red-700"> Hermanos en casas distintas (sin 50% en 2.º+ perro)
             </label>
+          </div>
+
+          <!-- Escuela / Adiestramiento (Asesorías y Clases) -->
+          <div id="cotWrapEscuela" class="hidden space-y-2">
+            <div>
+              <label class="block text-[11px] font-bold text-zinc-500 mb-1" for="cotEscTipo">Modalidad de Escuela</label>
+              <select id="cotEscTipo" class="w-full border border-zinc-300 dark:border-zinc-700 rounded-2xl px-3 py-2 text-xs font-bold bg-zinc-50 dark:bg-zinc-800">
+                <option value="asesoria_dom">🏠 Asesoría de conducta a domicilio ($25 USD)</option>
+                <option value="asesoria_sede">🐾 Asesoría / valoración en sede ($15 USD)</option>
+                <option value="clases_dom">🎓 Clases a domicilio ($20 USD c/u)</option>
+              </select>
+            </div>
+            <div id="cotEscClasesWrap" class="hidden space-y-2">
+              <div>
+                <label class="block text-[11px] font-bold text-zinc-500 mb-1" for="cotEscCant">Cantidad de clases a domicilio ($20 c/u)</label>
+                <input id="cotEscCant" type="number" min="1" max="20" value="1" class="w-full border border-zinc-300 dark:border-zinc-700 rounded-2xl px-3 py-2 text-sm font-bold bg-zinc-50 dark:bg-zinc-800">
+              </div>
+              <label class="flex items-center gap-2 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                <input id="cotEscIncPrimera" type="checkbox" class="w-4 h-4 accent-red-700"> Incluir 1.ª asesoría de conducta a domicilio (+$25 USD)
+              </label>
+            </div>
           </div>
 
           <!-- Baños (groomer, mínimo $15 USD) -->
@@ -1601,6 +1662,27 @@
 💵 *Total:* ${pLinT}
 
 ¿Confirmamos para dejártelo agendado?`;
+      } else if (cotSvc === "escuela") {
+        const tipoEsc = $("cotEscTipo") ? $("cotEscTipo").value : "asesoria_dom";
+        const isClases = tipoEsc === "clases_dom";
+        if ($("cotEscClasesWrap")) $("cotEscClasesWrap").classList.toggle("hidden", !isClases);
+        const cantCl = Math.max(1, parseInt(($("cotEscCant") && $("cotEscCant").value) || "1", 10));
+        const incPrim = isClases && $("cotEscIncPrimera") && $("cotEscIncPrimera").checked;
+        let unitUsd = 25;
+        let descEsc = "Asesoría de conducta a domicilio ($25)";
+        if (tipoEsc === "asesoria_sede") {
+          unitUsd = 15;
+          descEsc = "Asesoría / valoración en sede ($15)";
+        } else if (isClases) {
+          unitUsd = (cantCl * 20) + (incPrim ? 25 : 0);
+          descEsc = incPrim
+            ? `1.ª asesoría a domicilio ($25) + ${cantCl} clase${cantCl === 1 ? "" : "s"} a domicilio ($20 c/u)`
+            : `${cantCl} clase${cantCl === 1 ? "" : "s"} a domicilio ($20 c/u)`;
+        }
+        svcLabel = `Escuela · ${descEsc}`;
+        dogsList.forEach((p, idx) => {
+          perDogResults.push({ label: p ? p.nombre : `Perro ${idx + 1}`, baseUsd: unitUsd, note: descEsc });
+        });
       } else if (cotSvc === "banos") {
         const pB = Math.max(15, parseFloat($("cotBanoPrecio").value || "15"));
         const c = Math.max(1, parseInt($("cotBanoCant").value || "1", 10));
@@ -2243,7 +2325,8 @@
         $("cotWrapPaseos").classList.toggle("hidden", !(cotSvc === "paseos" && !cotModoPlan));
         $("cotWrapTraslados").classList.toggle("hidden", cotSvc !== "traslados");
         $("cotWrapBanos").classList.toggle("hidden", cotSvc !== "banos");
-        $("cotAddTrasladoBox").classList.toggle("hidden", cotSvc === "traslados" || cotSvc === "paseos");
+        if ($("cotWrapEscuela")) $("cotWrapEscuela").classList.toggle("hidden", cotSvc !== "escuela");
+        $("cotAddTrasladoBox").classList.toggle("hidden", cotSvc === "traslados" || cotSvc === "paseos" || cotSvc === "escuela");
         populateCotPlanModalidades();
       renderCotDogsInputs();
       $("btnAddCotDog").addEventListener("click", () => { cotDogs.push(null); renderCotDogsInputs(); calcCotizacion(); });
@@ -2284,7 +2367,7 @@
           : "dow-btn py-1.5 rounded-xl text-[11px] font-bold bg-zinc-100 dark:bg-zinc-800 text-zinc-600";
         calcCotizacion();
       }));
-      ["cotClubHoras", "cotClubNavidad", "cotHospIni", "cotHospFin", "cotHospExtraH", "cotPlanMes", "cotPaseoTipo", "cotPaseoCant", "cotTraslViajes", "cotTraslPerm", "cotCasasDistintas", "cotBanoPrecio", "cotBanoCant", "cotIncIda", "cotIncVuelta", "cotAddTraslUsd", "cotOwnerDescPct", "cotOwnerDescMot"].forEach((id) => {
+      ["cotClubHoras", "cotClubNavidad", "cotHospIni", "cotHospFin", "cotHospExtraH", "cotPlanMes", "cotPaseoTipo", "cotPaseoCant", "cotTraslViajes", "cotTraslPerm", "cotCasasDistintas", "cotBanoPrecio", "cotBanoCant", "cotEscTipo", "cotEscCant", "cotEscIncPrimera", "cotIncIda", "cotIncVuelta", "cotAddTraslUsd", "cotOwnerDescPct", "cotOwnerDescMot"].forEach((id) => {
         if ($(id)) $(id).addEventListener("input", calcCotizacion);
         if ($(id)) $(id).addEventListener("change", calcCotizacion);
       });
@@ -2580,7 +2663,7 @@
       });
     
     if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => { navigator.serviceWorker.register("./sw.js").catch(() => {}); });
+      window.addEventListener("load", () => { navigator.serviceWorker.register("./OneSignalSDKWorker.js").catch(() => {}); });
     }
   })();
   </script>

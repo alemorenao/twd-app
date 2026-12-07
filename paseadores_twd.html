@@ -83,22 +83,61 @@
   <script>
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     window._twdOsInited = false;
-    window.twdInitPush = function (workerId, promptUser) {
-      if (window.location.protocol !== "https:") return;
+    window.twdInitPush = function (workerId, promptUser, onStatus) {
+      var report = function (ok, msg) {
+        if (typeof onStatus === "function") onStatus(ok, msg);
+      };
+      if (window.location.protocol !== "https:") {
+        report(false, "Push requiere HTTPS (app.thewalkingdogvzla.com).");
+        return;
+      }
+      var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+      var isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+      if (promptUser && isIOS && !isStandalone) {
+        report(false, "En iPhone debes instalar la app (Compartir → Agregar a pantalla de inicio) y abrirla desde el ícono.");
+        return;
+      }
+      if (promptUser && typeof Notification !== "undefined" && Notification.permission === "denied") {
+        report(false, "Notificaciones bloqueadas en el navegador. Actívalas en los ajustes del sitio.");
+        return;
+      }
       window.OneSignalDeferred.push(async function (OneSignal) {
         try {
           if (!window._twdOsInited) {
             window._twdOsInited = true;
             await OneSignal.init({
               appId: "8e06ef61-1ddd-4729-9ade-1834965ef426",
-              notifyButton: { enable: false }
+              notifyButton: { enable: false },
+              allowLocalhostAsSecureOrigin: false
             });
           }
-          if (workerId) await OneSignal.login(String(workerId));
-          if (promptUser && OneSignal.Notifications && !OneSignal.Notifications.permission) {
-            await OneSignal.Notifications.requestPermission();
+          if (promptUser) {
+            if (OneSignal.Notifications && !OneSignal.Notifications.permission) {
+              await OneSignal.Notifications.requestPermission();
+            }
+            if (OneSignal.User && OneSignal.User.PushSubscription && !OneSignal.User.PushSubscription.optedIn) {
+              await OneSignal.User.PushSubscription.optIn();
+            }
           }
-        } catch (e) {}
+          if (workerId) {
+            await OneSignal.login(String(workerId));
+          }
+          if (promptUser) {
+            var perm = OneSignal.Notifications ? OneSignal.Notifications.permission : false;
+            var opted = OneSignal.User && OneSignal.User.PushSubscription ? OneSignal.User.PushSubscription.optedIn : false;
+            var subId = OneSignal.User && OneSignal.User.PushSubscription ? OneSignal.User.PushSubscription.id : "";
+            if (perm && opted && subId) {
+              report(true, "✅ Push activo · ID: " + String(subId).slice(0, 8) + "… (Usuario " + (workerId || "") + ")");
+            } else if (!perm) {
+              report(false, "Permiso no concedido. Acepta las notificaciones cuando aparezca el aviso.");
+            } else {
+              report(false, "Permiso concedido, pero sin ID de suscripción aún. Recarga la app y pulsa 🔔 de nuevo.");
+            }
+          }
+        } catch (e) {
+          console.error("OneSignal error:", e);
+          if (promptUser) report(false, "Error OneSignal: " + (e && e.message ? e.message : String(e)));
+        }
       });
     };
     (function () {
@@ -1353,12 +1392,10 @@
     function renderPaseosReglamento() {
       const box = $("tabPaseosReglamento");
       if (!box || !currentWalker) return;
-      const st = WORKER_STATS[currentWalker.id] || { faltasQuincena: 0, faltasQuincenaAnterior: 0, descuentoPct: 0, bono10Status: "activo", historial: [] };
-      const bonoBadge = st.faltasQuincena === 0
-        ? (st.faltasQuincenaAnterior === 0
-            ? { cls: "bg-emerald-600 text-white", txt: "🏆 ¡Bono +10% ACTIVO! (0 faltas en 2 quincenas)" }
-            : { cls: "bg-amber-500 text-zinc-950", txt: "⭐ ¡Vas limpio esta quincena! 1 más sin faltas y activas +10%" })
-        : { cls: "bg-red-700 text-white", txt: `⚠️ Penalización actual: -${st.descuentoPct}% sobre bonos (${st.faltasQuincena} falta${st.faltasQuincena === 1 ? "" : "s"})` };
+      const st = WORKER_STATS[currentWalker.id] || { faltasQuincena: 0, historial: [] };
+      const statusBadge = st.faltasQuincena === 0
+        ? { cls: "bg-emerald-600 text-white", txt: "✅ Historial limpio en esta quincena (0 faltas)" }
+        : { cls: "bg-red-700 text-white", txt: `⚠️ Tienes ${st.faltasQuincena} falta${st.faltasQuincena === 1 ? "" : "s"} registrada${st.faltasQuincena === 1 ? "" : "s"} en esta quincena` };
       const histHtml = (st.historial && st.historial.length > 0)
         ? st.historial.map((h) => `<div class="bg-zinc-50 dark:bg-zinc-800/80 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs"><div class="flex justify-between font-bold text-red-700 dark:text-red-400"><span>${h.tipo}</span><span class="text-[10px] text-zinc-400">${h.fechaHora || ""}</span></div>${h.detalle ? `<div class="text-[11px] text-zinc-500 mt-0.5">${h.detalle}</div>` : ""}</div>`).join("")
         : '<div class="text-xs text-emerald-700 dark:text-emerald-400 font-bold py-2 text-center">🎉 ¡Cero faltas acumuladas en esta quincena!</div>';
@@ -1368,26 +1405,23 @@
             <div><div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-400">Tu desempeño quincenal</div><h2 class="text-base font-black">${currentWalker.nombre}</h2></div>
             <div class="text-right"><div class="text-[10px] text-zinc-400 font-bold uppercase">Faltas quincena</div><div class="text-2xl font-black tabular-nums ${st.faltasQuincena === 0 ? "text-emerald-400" : "text-red-400"}">${st.faltasQuincena}</div></div>
           </div>
-          <div class="${bonoBadge.cls} rounded-2xl px-3 py-2 text-xs font-extrabold text-center">${bonoBadge.txt}</div>
+          <div class="${statusBadge.cls} rounded-2xl px-3 py-2 text-xs font-extrabold text-center">${statusBadge.txt}</div>
         </section>
         <section class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-4 shadow-sm space-y-2">
           <h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">💵 Cómo ganas tu dinero</h3>
           <div class="space-y-1.5 text-xs text-zinc-700 dark:text-zinc-300">
             <div class="flex justify-between bg-zinc-50 dark:bg-zinc-800/70 rounded-xl px-3 py-2"><span>🐕 Paseo completado con GPS y fotos</span><strong>Según tarifa de paseo ($2.00 ref.)</strong></div>
-            <div class="flex justify-between bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 rounded-xl px-3 py-2"><span class="font-bold text-emerald-900 dark:text-emerald-200">🏆 Bono de Excelencia (0 faltas × 2 quincenas)</span><strong class="text-emerald-700 dark:text-emerald-300">+10% sobre tu pago</strong></div>
+            <div class="text-[11px] text-zinc-500 dark:text-zinc-400 px-1">Los paseos se remuneran únicamente por servicio prestado (no aplican bonos adicionales ni 10%).</div>
           </div>
         </section>
         <section class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-4 shadow-sm space-y-2">
-          <h3 class="text-xs font-extrabold uppercase tracking-wider text-red-700 dark:text-red-400">🚨 Reglas clave y Penalizaciones</h3>
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-red-700 dark:text-red-400">🚨 Reglas clave de operación</h3>
           <ul class="text-xs text-zinc-700 dark:text-zinc-300 space-y-1.5 list-disc pl-4">
             <li><b>Puntualidad y flujo secuencial:</b> Marca cada paso real (En vía → En dirección → Inicio paseo → Completado).</li>
             <li><b>GPS en movimiento:</b> No permanecer estático &gt;8 min durante un paseo activo sin motivo justificado.</li>
             <li><b>Evidencia y novedades:</b> Registrar pipí/pupú y subir fotos o video en cada paseo.</li>
-            <li><b>Tolerancia Cero (pérdida del 100% de bonos):</b> Soltar la correa en vía pública, maltrato físico/verbal, descuido que cause escape o pelea.</li>
+            <li><b>Tolerancia Cero:</b> Soltar la correa en vía pública, maltrato físico/verbal o descuido que cause escape o pelea.</li>
           </ul>
-          <div class="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 rounded-2xl p-2.5 text-[11px] text-red-900 dark:text-red-200">
-            <b>Escala exponencial:</b> 1.ª falta: 5% · 2.ª: 10% · 3.ª: 20% · 4.ª: 40% · 5.ª: 80% · 6.ª+: 100%.
-          </div>
         </section>
         <section class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-4 shadow-sm space-y-2">
           <h3 class="text-xs font-extrabold uppercase tracking-wider text-zinc-500">📜 Historial quincenal</h3>
@@ -1639,7 +1673,7 @@
         }
       } catch (e) {}
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
+        navigator.serviceWorker.register("./OneSignalSDKWorker.js").catch(() => {});
       }
     })();
   })();
