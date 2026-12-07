@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>The Walking Dog · Paseadores</title>
   <link rel="manifest" href="./manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="TWD App">
+  <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#C81E1E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -75,6 +79,36 @@
     }
     .pet-peek-photo.is-open .peek-caption { opacity: 1; pointer-events: auto; }
   </style>
+  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+  <script>
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    window._twdOsInited = false;
+    window.twdInitPush = function (workerId, promptUser) {
+      if (window.location.protocol !== "https:") return;
+      window.OneSignalDeferred.push(async function (OneSignal) {
+        try {
+          if (!window._twdOsInited) {
+            window._twdOsInited = true;
+            await OneSignal.init({
+              appId: "8e06ef61-1ddd-4729-9ade-1834965ef426",
+              notifyButton: { enable: false }
+            });
+          }
+          if (workerId) await OneSignal.login(String(workerId));
+          if (promptUser && OneSignal.Notifications && !OneSignal.Notifications.permission) {
+            await OneSignal.Notifications.requestPermission();
+          }
+        } catch (e) {}
+      });
+    };
+    (function () {
+      try {
+        var raw = sessionStorage.getItem("twd_portal_session_v1") || localStorage.getItem("twd_portal_remember_v1");
+        var u = raw ? JSON.parse(raw) : null;
+        if (u && u.id) window.twdInitPush(u.id, false);
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body class="bg-[#F7F7F8] dark:bg-[#0F0F11] text-zinc-900 dark:text-zinc-100 min-h-screen pb-20 transition-colors duration-200">
 
@@ -460,7 +494,7 @@
     ];
 
     // Datos iniciales ordenados cronológicamente (se sincronizan con Google Sheets al publicar)
-    let WALKS = [
+    const SEED_WALKS = [
       {
         evId: "paseo-01", petId: "pet-rocco", nombre: "Rocco", raza: "Cocker Spaniel",
         propietario: "Ana Delgado", telefono: "584147000001",
@@ -1375,18 +1409,37 @@
       });
     });
 
+    function getTodayKey() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+    const IS_LIVE_WEB = (window.location.protocol === "http:" || window.location.protocol === "https:");
+    const WALKS_CACHE_KEY = "twd_walks_cache_" + getTodayKey();
+    let isLoadingLive = false;
+    let WALKS = (() => {
+      if (!IS_LIVE_WEB) return [...SEED_WALKS];
+      try {
+        const c = JSON.parse(localStorage.getItem(WALKS_CACHE_KEY) || "null");
+        if (Array.isArray(c)) return c;
+      } catch (e) {}
+      isLoadingLive = true;
+      return [];
+    })();
+
     async function syncPaseadoresLive() {
-      if (!navigator.onLine) return;
+      if (!navigator.onLine) { isLoadingLive = false; renderWalks(); return; }
       try {
         const res = await fetch(API_URL + "?action=paseadores_init");
         const data = await res.json();
         if (data && data.ok) {
           if (data.workerStats) WORKER_STATS = data.workerStats;
-          if (Array.isArray(data.walks) && data.walks.length) WALKS = data.walks;
+          if (Array.isArray(data.walks)) {
+            WALKS = data.walks;
+            try { localStorage.setItem(WALKS_CACHE_KEY, JSON.stringify(WALKS)); } catch (e) {}
+          }
           if (data.petNotes) Object.assign(PET_ABOUT_NOTES, data.petNotes);
-          renderWalks();
         }
-      } catch (e) {}
+      } catch (e) {} finally {
+        isLoadingLive = false;
+        renderWalks();
+      }
     }
     function loginWalker(wObj) {
       currentWalker = wObj;
@@ -1579,7 +1632,7 @@
       
       // Auto-login transparente desde Portal Único (index.html)
       try {
-        const pSess = JSON.parse(sessionStorage.getItem("twd_portal_session_v1") || "null");
+        const pSess = JSON.parse(sessionStorage.getItem("twd_portal_session_v1") || localStorage.getItem("twd_portal_remember_v1") || "null");
         if (pSess && pSess.id) {
           if (Array.isArray(pSess.roles) && pSess.roles.length > 1 && $("btnSwitchRole")) $("btnSwitchRole").classList.remove("hidden");
           loginWalker({ id: pSess.id, nombre: pSess.nombre, pin: "" });

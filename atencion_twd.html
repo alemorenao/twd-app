@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#b91c1c">
   <link rel="manifest" href="./manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="TWD App">
+  <link rel="apple-touch-icon" href="./icon-192.png">
   <title>The Walking Dog · Atención al Cliente</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>tailwind.config = { darkMode: "class" };</script>
@@ -22,6 +26,36 @@
       padding-right: 2.25rem;
     }
   </style>
+  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+  <script>
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    window._twdOsInited = false;
+    window.twdInitPush = function (workerId, promptUser) {
+      if (window.location.protocol !== "https:") return;
+      window.OneSignalDeferred.push(async function (OneSignal) {
+        try {
+          if (!window._twdOsInited) {
+            window._twdOsInited = true;
+            await OneSignal.init({
+              appId: "8e06ef61-1ddd-4729-9ade-1834965ef426",
+              notifyButton: { enable: false }
+            });
+          }
+          if (workerId) await OneSignal.login(String(workerId));
+          if (promptUser && OneSignal.Notifications && !OneSignal.Notifications.permission) {
+            await OneSignal.Notifications.requestPermission();
+          }
+        } catch (e) {}
+      });
+    };
+    (function () {
+      try {
+        var raw = sessionStorage.getItem("twd_portal_session_v1") || localStorage.getItem("twd_portal_remember_v1");
+        var u = raw ? JSON.parse(raw) : null;
+        if (u && u.id) window.twdInitPush(u.id, false);
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body class="bg-zinc-100 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 antialiased min-h-screen select-none">
 
@@ -204,6 +238,25 @@
             </div>
             <div id="cotPlanResumenChip" class="text-[11px] font-extrabold text-red-700 dark:text-red-300">Club Canino 3×4 · $80 USD base</div>
             <div id="cotPlanMesBox" class="space-y-2">
+              <div class="bg-white dark:bg-zinc-900 border border-red-200 dark:border-red-900/70 rounded-2xl p-2.5 space-y-2">
+                <label class="flex items-center gap-2 text-xs font-extrabold text-zinc-800 dark:text-zinc-100 cursor-pointer">
+                  <input id="cotPlanProrrateo" type="checkbox" class="w-4 h-4 accent-red-700">
+                  <span>✂️ Prorratear 1.er mes (base 4 semanas)</span>
+                </label>
+                <div id="cotProrrateoDatesWrap" class="hidden space-y-1.5">
+                  <div class="grid grid-cols-2 gap-2 items-center">
+                    <div>
+                      <label class="block text-[10px] font-bold text-zinc-500 mb-0.5" for="cotPlanFechaIni">Fecha inicio del plan</label>
+                      <input id="cotPlanFechaIni" type="date" class="w-full border border-zinc-300 dark:border-zinc-700 rounded-xl px-2.5 py-1.5 text-xs font-bold bg-zinc-50 dark:bg-zinc-800">
+                    </div>
+                    <div id="cotProrrateoBadge" class="text-[10px] font-extrabold text-red-700 dark:text-red-300 pt-3 leading-tight"></div>
+                  </div>
+                  <label class="flex items-center gap-2 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 cursor-pointer">
+                    <input id="cotPlanMasSig" type="checkbox" class="w-3.5 h-3.5 accent-red-700">
+                    <span>Incluir también el mes siguiente completo en este pago</span>
+                  </label>
+                </div>
+              </div>
               <div class="grid grid-cols-2 gap-2 items-center">
                 <div>
                   <label class="block text-[11px] font-bold text-zinc-500 mb-1" for="cotPlanMes">Mes (para traslados)</label>
@@ -698,8 +751,20 @@
 
     let STAFF = [...SEED_STAFF];
     let PETS = [...SEED_PETS];
-    let EVENTS = [...SEED_EVENTS];
-    let NOTIFS = [...SEED_NOTIFS];
+    function getTodayKey() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+    const IS_LIVE_WEB = (window.location.protocol === "http:" || window.location.protocol === "https:");
+    const EV_CACHE_KEY = "twd_atencion_ev_" + getTodayKey();
+    let isLoadingLive = false;
+    let EVENTS = (() => {
+      if (!IS_LIVE_WEB) return [...SEED_EVENTS];
+      try {
+        const c = JSON.parse(localStorage.getItem(EV_CACHE_KEY) || "null");
+        if (Array.isArray(c)) return c;
+      } catch (e) {}
+      isLoadingLive = true;
+      return [];
+    })();
+    let NOTIFS = IS_LIVE_WEB ? [] : [...SEED_NOTIFS];
     let COBRANZAS = [...SEED_COBRANZAS];
     let WORKER_STATS = {};
     let TASAS = { copUsd: 3460, vesUsd: 1080 };
@@ -972,8 +1037,8 @@
           }
           if (Array.isArray(data.staff) && data.staff.length) { STAFF = data.staff; rebuildStaffLabels(); }
           if (Array.isArray(data.pets) && data.pets.length) PETS = data.pets;
-          if (Array.isArray(data.events) && data.events.length) EVENTS = data.events;
-          if (Array.isArray(data.notifsHoy) && data.notifsHoy.length) NOTIFS = data.notifsHoy;
+          if (Array.isArray(data.events)) { EVENTS = data.events; isLoadingLive = false; try { localStorage.setItem(EV_CACHE_KEY, JSON.stringify(EVENTS)); } catch (e) {} }
+          if (Array.isArray(data.notifsHoy)) NOTIFS = data.notifsHoy;
           if (Array.isArray(data.cobranzas) && data.cobranzas.length) COBRANZAS = data.cobranzas;
           if (data.workerStats) WORKER_STATS = data.workerStats;
           if (Array.isArray(data.plantillas) && data.plantillas.length) TEMPLATES = data.plantillas;
@@ -1359,6 +1424,18 @@
       return cnt;
     }
 
+    function countMatchingDaysFromDate(isoStr, dowSet) {
+      if (!isoStr || !isoStr.includes("-")) return 0;
+      const [y, m, d] = isoStr.split("-").map(Number);
+      const cur = new Date(y, m - 1, d, 12, 0, 0);
+      let cnt = 0;
+      while (cur.getMonth() === m - 1) {
+        if (dowSet.has(cur.getDay())) cnt++;
+        cur.setDate(cur.getDate() + 1);
+      }
+      return cnt;
+    }
+
     function calcCotizacion() {
       const dogsList = cotDogs.length ? cotDogs : [null];
       const nDogs = dogsList.length;
@@ -1374,30 +1451,71 @@
       let traslTotalUsd = 0;
       let svcLabel = "";
 
+      let prorrateoMeta = null;
       if ((cotSvc === "club" || cotSvc === "paseos") && cotModoPlan) {
         const plan = getSelectedOfficialPlan();
         const usdPlan = plan ? plan.precioUsd : 60;
         const planName = plan ? plan.nombre : "Plan mensual";
+        const diasSemPlan = Math.max(1, Number((plan && plan.diasSem) || ($("cotPlanDiasSem") && $("cotPlanDiasSem").value) || 3));
+        const sesionesBase = diasSemPlan * 4;
         svcLabel = planName;
         if ($("cotPlanResumenChip")) {
           $("cotPlanResumenChip").textContent = plan
             ? `${plan.nombre} · $${plan.precioUsd} USD · Desc. Club ${Math.round(plan.descClub*100)}% · Hosp. ${Math.round(plan.descHosp*100)}%`
             : "Plan mensual";
         }
-        const ym = $("cotPlanMes").value || todayISO(0).slice(0, 7);
-        const diasMes = countMatchingDaysInMonth(ym, planSelectedDows);
-        $("cotPlanDiasCount").textContent = `${diasMes} día${diasMes === 1 ? "" : "s"} en el mes`;
-        const totalTramosMes = (cotSvc === "club") ? (diasMes * tramos) : 0;
+
+        const useProrr = !!($("cotPlanProrrateo") && $("cotPlanProrrateo").checked);
+        if ($("cotProrrateoDatesWrap")) $("cotProrrateoDatesWrap").classList.toggle("hidden", !useProrr);
+        const fIniIso = ($("cotPlanFechaIni") && $("cotPlanFechaIni").value) || todayISO(0);
+        const masSig = useProrr && !!($("cotPlanMasSig") && $("cotPlanMasSig").checked);
+        const ym = useProrr ? fIniIso.slice(0, 7) : ($("cotPlanMes").value || todayISO(0).slice(0, 7));
+        if (useProrr && $("cotPlanMes")) $("cotPlanMes").value = ym;
+
+        const diasMesFull = countMatchingDaysInMonth(ym, planSelectedDows);
+        const diasEfectivos = useProrr ? countMatchingDaysFromDate(fIniIso, planSelectedDows) : diasMesFull;
+        const ratioProrr = useProrr ? Math.min(1, diasEfectivos / sesionesBase) : 1;
+        const usdCobrarPlan = useProrr ? (usdPlan * ratioProrr + (masSig ? usdPlan : 0)) : usdPlan;
+
+        $("cotPlanDiasCount").textContent = useProrr
+          ? `${diasEfectivos} día${diasEfectivos === 1 ? "" : "s"} restantes (base ${sesionesBase}/mes)`
+          : `${diasMesFull} día${diasMesFull === 1 ? "" : "s"} en el mes`;
+        if ($("cotProrrateoBadge")) {
+          $("cotProrrateoBadge").textContent = useProrr
+            ? `${diasEfectivos}/${sesionesBase} días → ${Math.round(ratioProrr * 100)}% del mes${masSig ? " + mes sig." : ""}`
+            : "";
+        }
+
+        const diasTrasl = useProrr ? (diasEfectivos + (masSig ? sesionesBase : 0)) : diasMesFull;
+        const totalTramosMes = (cotSvc === "club") ? (diasTrasl * tramos) : 0;
+        let regularTraslUsd = 0;
 
         dogsList.forEach((p, idx) => {
-          perDogResults.push({ label: p ? p.nombre : `Perro ${idx + 1}`, baseUsd: usdPlan, note: planName });
-          if (totalTramosMes > 0) {
+          const noteTxt = useProrr
+            ? `${planName} (1.er mes ${diasEfectivos}/${sesionesBase}d${masSig ? " + mes sig." : ""})`
+            : planName;
+          perDogResults.push({ label: p ? p.nombre : `Perro ${idx + 1}`, baseUsd: usdCobrarPlan, note: noteTxt });
+          if (cotSvc === "club" && tramos > 0) {
             const trU = (p && getPetTrasladoInfo(p).usd > 0) ? getPetTrasladoInfo(p).usd : costoViajeDefault;
             const factor = (idx > 0 && mismasCasas) ? 0.5 : 1.0;
             traslTotalUsd += totalTramosMes * trU * 0.90 * factor;
+            regularTraslUsd += (diasMesFull * tramos) * trU * 0.90 * factor;
           }
         });
-        if (totalTramosMes > 0) svcLabel += ` + ${totalTramosMes} traslados del mes (-10%)`;
+
+        if (useProrr) {
+          // Calcular mensualidad regular a partir del próximo mes (con mismo descuento hermanos)
+          let regDogsUsd = 0;
+          for (let k = 0; k < nDogs; k++) regDogsUsd += (k === 0 ? usdPlan : usdPlan * 0.90);
+          const fParts = fIniIso.split("-");
+          const fFmt = fParts.length === 3 ? `${fParts[2]}/${fParts[1]}` : fIniIso;
+          prorrateoMeta = {
+            diasEfectivos, sesionesBase, fFmt, masSig,
+            regularBaseUsd: regDogsUsd + regularTraslUsd
+          };
+          svcLabel += ` · 1.er mes prorrateado (${diasEfectivos}/${sesionesBase} días desde ${fFmt})${masSig ? " + mes siguiente" : ""}`;
+        }
+        if (totalTramosMes > 0) svcLabel += ` + ${totalTramosMes} traslados (-10%)`;
       } else if (cotSvc === "club") {
         const hrs = Math.max(1, parseInt($("cotClubHoras").value || "4", 10));
         const nav = $("cotClubNavidad").checked;
@@ -1528,6 +1646,18 @@
       $("cotHeroAmount").textContent = cotPrimaryCurrency === "COP" ? `${fmtCop(res.cop)} COP` : `${fmtUsd(res.usd)} USD`;
       $("cotDesglose").innerHTML = linesHtml.join("");
 
+      let extraWaProrr = "";
+      if (prorrateoMeta) {
+        const regAdj = owPct > 0 ? prorrateoMeta.regularBaseUsd * (1 - owPct / 100) : prorrateoMeta.regularBaseUsd;
+        const regP = calcProtectedPrices(regAdj);
+        const regTxt = cotPrimaryCurrency === "COP"
+          ? `${fmtCop(regP.cop)} COP (o ${fmtUsd(regP.usd)} USD)`
+          : `${fmtUsd(regP.usd)} USD (o ${fmtCop(regP.cop)} COP)`;
+        linesHtml.push(`<div class="text-emerald-300 pt-1 border-t border-white/10">• <b>🔄 Próximo mes (mensualidad regular):</b> ${regTxt}</div>`);
+        $("cotDesglose").innerHTML = linesHtml.join("");
+        extraWaProrr = `\n🔄 *A partir del próximo mes (mensualidad completa):* ${regTxt}`;
+      }
+
       const precioLinea = cotPrimaryCurrency === "COP"
         ? `${fmtCop(res.cop)} COP (o ${fmtUsd(res.usd)} USD | ${fmtVes(res.ves)})`
         : `${fmtUsd(res.usd)} USD (o ${fmtCop(res.cop)} COP | ${fmtVes(res.ves)})`;
@@ -1535,7 +1665,7 @@
       return `¡Hola! 🐾 Te comparto la cotización para *${petNamesStr}* en *The Walking Dog - La Casa de los Perros*:
 
 📌 *Servicio:* ${svcLabel}${nDogs > 1 ? ` (${nDogs} perros)` : ""}
-💵 *Total:* ${precioLinea}
+💵 *Total a pagar hoy:* ${precioLinea}${extraWaProrr}
 
 ¿Confirmamos para dejártelo agendado?`;
     }
@@ -1994,6 +2124,13 @@
       $("cotHospIni").value = todayISO(0);
       $("cotHospFin").value = todayISO(1);
       $("cotPlanMes").value = todayISO(0).slice(0, 7);
+      if ($("cotPlanFechaIni")) {
+        $("cotPlanFechaIni").value = todayISO(0);
+        if ($("cotPlanProrrateo") && Number(todayISO(0).slice(8, 10)) > 1) $("cotPlanProrrateo").checked = true;
+      }
+      ["cotPlanProrrateo", "cotPlanFechaIni", "cotPlanMasSig"].forEach((id) => {
+        if ($(id)) $(id).addEventListener("change", () => calcCotizacion());
+      });
       cotPrimaryCurrency = (Number(TASAS.copUsd) || 3460) <= 3600 ? "COP" : "USD";
       updateRateHeaders();
       refreshOwnerUi();
@@ -2028,7 +2165,7 @@
         loginAs(s);
       });
       try {
-        const ps = JSON.parse(localStorage.getItem(PORTAL_SESSION_KEY) || "null");
+        const ps = JSON.parse(sessionStorage.getItem(PORTAL_SESSION_KEY) || localStorage.getItem("twd_portal_remember_v1") || localStorage.getItem(PORTAL_SESSION_KEY) || "null");
         if (ps && ps.id) loginAs({ id: ps.id, nombre: ps.nombre, pin: ps.id.slice(-4) });
       } catch (e) {}
 
@@ -2441,7 +2578,11 @@
         const waT = e.target.closest(".wa-tpl-btn");
         if (waT) { openWhatsApp("", TEMPLATES[Number(waT.dataset.waTpl)].texto); return; }
       });
-    })();
+    
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => { navigator.serviceWorker.register("./sw.js").catch(() => {}); });
+    }
+  })();
   </script>
 </body>
 </html>

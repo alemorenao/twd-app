@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>The Walking Dog · Portal de Operaciones</title>
   <link rel="manifest" href="./manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="TWD App">
+  <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#C81E1E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -19,6 +23,36 @@
     * { -webkit-tap-highlight-color: transparent; }
     body { font-family: 'Inter', system-ui, sans-serif; }
   </style>
+  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+  <script>
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    window._twdOsInited = false;
+    window.twdInitPush = function (workerId, promptUser) {
+      if (window.location.protocol !== "https:") return;
+      window.OneSignalDeferred.push(async function (OneSignal) {
+        try {
+          if (!window._twdOsInited) {
+            window._twdOsInited = true;
+            await OneSignal.init({
+              appId: "8e06ef61-1ddd-4729-9ade-1834965ef426",
+              notifyButton: { enable: false }
+            });
+          }
+          if (workerId) await OneSignal.login(String(workerId));
+          if (promptUser && OneSignal.Notifications && !OneSignal.Notifications.permission) {
+            await OneSignal.Notifications.requestPermission();
+          }
+        } catch (e) {}
+      });
+    };
+    (function () {
+      try {
+        var raw = sessionStorage.getItem("twd_portal_session_v1") || localStorage.getItem("twd_portal_remember_v1");
+        var u = raw ? JSON.parse(raw) : null;
+        if (u && u.id) window.twdInitPush(u.id, false);
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body class="bg-[#F7F7F8] dark:bg-[#0F0F11] text-zinc-900 dark:text-zinc-100 min-h-screen transition-colors duration-200">
 
@@ -140,7 +174,7 @@
       return out;
     }
 
-    const DEFAULT_STAFF = [{"id": "19975967", "nombre": "Luis Alejandro Moreno Castillo", "nombres": "Luis Alejandro", "apellidos": "Moreno Castillo", "cargo": "Propietario", "pin": "5967", "roles": ["admin", "atencion", "cuidador", "paseador", "traslados"]}, {"id": "27893727", "nombre": "Robert Enrique Varela Leon", "nombres": "Robert Enrique", "apellidos": "Varela Leon", "cargo": "Adiestrador Canino", "pin": "3727", "roles": ["cuidador"]}, {"id": "29928645", "nombre": "Jesus Guerrero", "nombres": "Jesus", "apellidos": "Guerrero", "cargo": "Paseador Canino", "pin": "8645", "roles": ["paseador"]}, {"id": "5639085", "nombre": "Miryam Márquez", "nombres": "Miryam", "apellidos": "Márquez", "cargo": "Peluquera Canina", "pin": "9085", "roles": ["cuidador"]}, {"id": "33254209", "nombre": "Fiorella Valeria Baggieri Calderón", "nombres": "Fiorella Valeria", "apellidos": "Baggieri Calderón", "cargo": "Cuidador Canino", "pin": "4209", "roles": ["cuidador"]}, {"id": "33254125", "nombre": "Cristofer José Ayala Morales", "nombres": "Cristofer José", "apellidos": "Ayala Morales", "cargo": "Cuidador Canino", "pin": "4125", "roles": ["cuidador"]}, {"id": "33367990", "nombre": "Brillit Carolina Niño Rodriguez", "nombres": "Brillit Carolina", "apellidos": "Niño Rodriguez", "cargo": "Cuidador Canino", "pin": "7990", "roles": ["cuidador"]}, {"id": "31800922", "nombre": "Camila Michelle Mora Colmenares", "nombres": "Camila Michelle", "apellidos": "Mora Colmenares", "cargo": "Cuidador Canino", "pin": "0922", "roles": ["cuidador"]}, {"id": "30352515", "nombre": "Luis Alfonso Morales Acosta", "nombres": "Luis Alfonso", "apellidos": "Morales Acosta", "cargo": "Cuidador Canino Nocturno", "pin": "2515", "roles": ["cuidador"]}, {"id": "32737128", "nombre": "Elizabeth Andreina Ceballos Varela", "nombres": "Elizabeth Andreina", "apellidos": "Ceballos Varela", "cargo": "Cuidador Canino", "pin": "7128", "roles": ["cuidador"]}, {"id": "29734890", "nombre": "Ruth Esther Angarita Sanabria", "nombres": "Ruth Esther", "apellidos": "Angarita Sanabria", "cargo": "Cuidador Canino", "pin": "4890", "roles": ["cuidador"]}, {"id": "32888528", "nombre": "Alexandra Sánchez", "nombres": "Alexandra", "apellidos": "Sánchez", "cargo": "Cuidador Canino", "pin": "8528", "roles": ["cuidador"]}, {"id": "32611011", "nombre": "Kelvin Rojas", "nombres": "Kelvin", "apellidos": "Rojas", "cargo": "Cuidador Canino Nocturno", "pin": "1011", "roles": ["cuidador"]}, {"id": "32458427", "nombre": "Atahualpa Vargas", "nombres": "Atahualpa", "apellidos": "Vargas", "cargo": "Cuidador Canino", "pin": "8427", "roles": ["cuidador"]}, {"id": "33368115", "nombre": "Mariana Delgado", "nombres": "Mariana", "apellidos": "Delgado", "cargo": "Cuidador Canino", "pin": "8115", "roles": ["cuidador"]}, {"id": "32932731", "nombre": "Valeria Sánchez", "nombres": "Valeria", "apellidos": "Sánchez", "cargo": "Cuidador Canino", "pin": "2731", "roles": ["atencion", "cuidador"]}, {"id": "33852003", "nombre": "Alejandro Orozco", "nombres": "Alejandro", "apellidos": "Orozco", "cargo": "Cuidador", "pin": "2003", "roles": ["cuidador"]}, {"id": "32793283", "nombre": "Jose Alejandro Morales Acosta", "nombres": "Jose Alejandro", "apellidos": "Morales Acosta", "cargo": "Transportista", "pin": "3283", "roles": ["traslados"]}, {"id": "31432122", "nombre": "Mayton Yexied Suárez Rey", "nombres": "Mayton Yexied", "apellidos": "Suárez Rey", "cargo": "Cuidador Canino", "pin": "2122", "roles": ["cuidador"]}];
+    const DEFAULT_STAFF = [{"id": "32409037", "nombre": "Adrián Vásquez", "nombres": "Adrián", "apellidos": "Vásquez", "cargo": "Cuidador Canino", "pin": "9037", "roles": ["cuidador"]}, {"id": "19975967", "nombre": "Luis Alejandro Moreno Castillo", "nombres": "Luis Alejandro", "apellidos": "Moreno Castillo", "cargo": "Propietario", "pin": "5967", "roles": ["admin", "atencion", "cuidador", "paseador", "traslados"]}, {"id": "27893727", "nombre": "Robert Enrique Varela Leon", "nombres": "Robert Enrique", "apellidos": "Varela Leon", "cargo": "Adiestrador Canino", "pin": "3727", "roles": ["cuidador"]}, {"id": "29928645", "nombre": "Jesus Guerrero", "nombres": "Jesus", "apellidos": "Guerrero", "cargo": "Paseador Canino", "pin": "8645", "roles": ["paseador"]}, {"id": "5639085", "nombre": "Miryam Márquez", "nombres": "Miryam", "apellidos": "Márquez", "cargo": "Peluquera Canina", "pin": "9085", "roles": ["cuidador"]}, {"id": "33254209", "nombre": "Fiorella Valeria Baggieri Calderón", "nombres": "Fiorella Valeria", "apellidos": "Baggieri Calderón", "cargo": "Cuidador Canino", "pin": "4209", "roles": ["cuidador"]}, {"id": "33254125", "nombre": "Cristofer José Ayala Morales", "nombres": "Cristofer José", "apellidos": "Ayala Morales", "cargo": "Cuidador Canino", "pin": "4125", "roles": ["cuidador"]}, {"id": "33367990", "nombre": "Brillit Carolina Niño Rodriguez", "nombres": "Brillit Carolina", "apellidos": "Niño Rodriguez", "cargo": "Cuidador Canino", "pin": "7990", "roles": ["cuidador"]}, {"id": "31800922", "nombre": "Camila Michelle Mora Colmenares", "nombres": "Camila Michelle", "apellidos": "Mora Colmenares", "cargo": "Cuidador Canino", "pin": "0922", "roles": ["cuidador"]}, {"id": "30352515", "nombre": "Luis Alfonso Morales Acosta", "nombres": "Luis Alfonso", "apellidos": "Morales Acosta", "cargo": "Cuidador Canino Nocturno", "pin": "2515", "roles": ["cuidador"]}, {"id": "32737128", "nombre": "Elizabeth Andreina Ceballos Varela", "nombres": "Elizabeth Andreina", "apellidos": "Ceballos Varela", "cargo": "Cuidador Canino", "pin": "7128", "roles": ["cuidador"]}, {"id": "29734890", "nombre": "Ruth Esther Angarita Sanabria", "nombres": "Ruth Esther", "apellidos": "Angarita Sanabria", "cargo": "Cuidador Canino", "pin": "4890", "roles": ["cuidador"]}, {"id": "32888528", "nombre": "Alexandra Sánchez", "nombres": "Alexandra", "apellidos": "Sánchez", "cargo": "Cuidador Canino", "pin": "8528", "roles": ["cuidador"]}, {"id": "32611011", "nombre": "Kelvin Rojas", "nombres": "Kelvin", "apellidos": "Rojas", "cargo": "Cuidador Canino Nocturno", "pin": "1011", "roles": ["cuidador"]}, {"id": "32458427", "nombre": "Atahualpa Vargas", "nombres": "Atahualpa", "apellidos": "Vargas", "cargo": "Cuidador Canino", "pin": "8427", "roles": ["cuidador"]}, {"id": "33368115", "nombre": "Mariana Delgado", "nombres": "Mariana", "apellidos": "Delgado", "cargo": "Cuidador Canino", "pin": "8115", "roles": ["cuidador"]}, {"id": "32932731", "nombre": "Valeria Sánchez", "nombres": "Valeria", "apellidos": "Sánchez", "cargo": "Cuidador Canino", "pin": "2731", "roles": ["atencion", "cuidador"]}, {"id": "33852003", "nombre": "Alejandro Orozco", "nombres": "Alejandro", "apellidos": "Orozco", "cargo": "Cuidador", "pin": "2003", "roles": ["cuidador"]}, {"id": "32793283", "nombre": "Jose Alejandro Morales Acosta", "nombres": "Jose Alejandro", "apellidos": "Morales Acosta", "cargo": "Transportista", "pin": "3283", "roles": ["traslados"]}, {"id": "31432122", "nombre": "Mayton Yexied Suárez Rey", "nombres": "Mayton Yexied", "apellidos": "Suárez Rey", "cargo": "Cuidador Canino", "pin": "2122", "roles": ["cuidador"]}];
 
     const MODULES = {
       admin: {
@@ -242,6 +276,7 @@
 
     function enterPortal(user, autoJumpSingle) {
       saveSession(user);
+      if (user && user.id && window.twdInitPush) window.twdInitPush(user.id, true);
       const roles = (user.roles || []).filter((r) => MODULES[r]);
       if (!roles.length) {
         $("pErr").textContent = "Tu perfil no tiene módulos activos en Equipo de Trabajo.";

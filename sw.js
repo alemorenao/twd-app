@@ -1,12 +1,15 @@
-const CACHE_NAME = "twd-ops-v2";
+const CACHE_NAME = "twd-ops-v3";
 const APP_SHELL = [
   "./",
   "./index.html",
+  "./admin_twd.html",
+  "./atencion_twd.html",
   "./cuidadores_twd.html",
   "./paseadores_twd.html",
   "./traslados_twd.html",
   "./manifest.json",
-  "https://cdn.tailwindcss.com/3.4.17"
+  "./icon-192.png",
+  "./icon-512.png"
 ];
 
 self.addEventListener("install", (event) => {
@@ -41,7 +44,7 @@ self.addEventListener("fetch", (event) => {
           caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
           return res;
         })
-        .catch(() => caches.match(req).then((r) => r || caches.match("./cuidadores_twd.html") || caches.match("./paseadores_twd.html")))
+        .catch(() => caches.match(req).then((r) => r || caches.match("./index.html") || caches.match("./cuidadores_twd.html")))
     );
     return;
   }

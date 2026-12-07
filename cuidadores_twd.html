@@ -95,6 +95,36 @@
     .pet-peek-photo.is-open.open-up { top: auto; bottom: 2px; }
     .pet-peek-photo.is-open .peek-caption { opacity: 1; pointer-events: auto; }
   </style>
+  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+  <script>
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    window._twdOsInited = false;
+    window.twdInitPush = function (workerId, promptUser) {
+      if (window.location.protocol !== "https:") return;
+      window.OneSignalDeferred.push(async function (OneSignal) {
+        try {
+          if (!window._twdOsInited) {
+            window._twdOsInited = true;
+            await OneSignal.init({
+              appId: "8e06ef61-1ddd-4729-9ade-1834965ef426",
+              notifyButton: { enable: false }
+            });
+          }
+          if (workerId) await OneSignal.login(String(workerId));
+          if (promptUser && OneSignal.Notifications && !OneSignal.Notifications.permission) {
+            await OneSignal.Notifications.requestPermission();
+          }
+        } catch (e) {}
+      });
+    };
+    (function () {
+      try {
+        var raw = sessionStorage.getItem("twd_portal_session_v1") || localStorage.getItem("twd_portal_remember_v1");
+        var u = raw ? JSON.parse(raw) : null;
+        if (u && u.id) window.twdInitPush(u.id, false);
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body class="bg-[#F7F7F8] dark:bg-[#0F0F11] text-zinc-900 dark:text-zinc-100 min-h-screen pb-24 transition-colors duration-200">
 
@@ -231,22 +261,26 @@
 
       <!-- PESTAÑA 3: TODOS / POR LLEGAR -->
       <div id="tabViewTodos" class="hidden space-y-3">
-        <div class="grid grid-cols-4 gap-1 bg-white dark:bg-zinc-900 p-1.5 rounded-2xl shadow-sm border border-zinc-200 dark:border-zinc-800">
-          <button data-sub="todos" type="button" class="sub-filter-btn py-2 rounded-xl text-[11px] font-bold bg-zinc-900 dark:bg-red-700 text-white">Todos</button>
-          <button data-sub="activos" type="button" class="sub-filter-btn py-2 rounded-xl text-[11px] font-bold text-zinc-600 dark:text-zinc-400">Activos</button>
-          <button data-sub="llegar" type="button" class="sub-filter-btn py-2 rounded-xl text-[11px] font-bold text-zinc-600 dark:text-zinc-400">Por llegar</button>
-          <button data-sub="completados" type="button" class="sub-filter-btn py-2 rounded-xl text-[11px] font-bold text-zinc-600 dark:text-zinc-400">Complet.</button>
+        <div class="grid grid-cols-5 gap-1 bg-white dark:bg-zinc-900 p-1.5 rounded-2xl shadow-sm border border-zinc-200 dark:border-zinc-800">
+          <button data-sub="activos" type="button" class="sub-filter-btn py-2 rounded-xl text-[10px] font-bold bg-zinc-900 dark:bg-red-700 text-white">Activos</button>
+          <button data-sub="llegar" type="button" class="sub-filter-btn py-2 rounded-xl text-[10px] font-bold text-zinc-600 dark:text-zinc-400">Por llegar</button>
+          <button data-sub="completados" type="button" class="sub-filter-btn py-2 rounded-xl text-[10px] font-bold text-zinc-600 dark:text-zinc-400">Complet.</button>
+          <button data-sub="cancelados" type="button" class="sub-filter-btn py-2 rounded-xl text-[10px] font-bold text-zinc-600 dark:text-zinc-400">Cancel.</button>
+          <button data-sub="todos" type="button" class="sub-filter-btn py-2 rounded-xl text-[10px] font-bold text-zinc-600 dark:text-zinc-400">Todos</button>
         </div>
         <section id="allDogsDeck" class="space-y-2.5"></section>
       </div>
 
       <!-- PESTAÑA 4: REGLAMENTO, BONOS Y FALTAS -->
       <div id="tabViewReglamento" class="hidden space-y-3 pb-4"></div>
+
+      <!-- PESTAÑA 5: MI DISPONIBILIDAD SEMANAL / MENSUAL -->
+      <div id="tabViewDisp" class="hidden space-y-3 pb-6"></div>
     </main>
 
     <!-- BARRA INFERIOR FIJA -->
     <nav id="bottomNav" class="fixed bottom-0 left-0 right-0 z-20 bg-white dark:bg-zinc-950 border-t border-zinc-200 dark:border-zinc-800 px-1.5 py-1.5 shadow-lg">
-      <div class="max-w-lg mx-auto grid grid-cols-4 gap-1">
+      <div class="max-w-lg mx-auto grid grid-cols-5 gap-1">
         <button data-nav="turno" type="button" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/40 font-bold">
           <span class="text-lg leading-none">🐾</span><span class="text-[10px] mt-1">Mi Turno</span>
         </button>
@@ -259,6 +293,9 @@
         </button>
         <button data-nav="reglamento" type="button" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-zinc-500 dark:text-zinc-400 font-semibold">
           <span class="text-lg leading-none">🏆</span><span class="text-[10px] mt-1">Mi Bono</span>
+        </button>
+        <button data-nav="disp" type="button" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-zinc-500 dark:text-zinc-400 font-semibold">
+          <span class="text-lg leading-none">📅</span><span class="text-[10px] mt-1">Disp.</span>
         </button>
       </div>
     </nav>
@@ -815,15 +852,27 @@
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbwT_KthBXhF_gOeSLJAffc8Jq_LyLOkfAwc2TXRFEED2IT6-2ylG5xSodWzOdt0CEsG_w/exec";
     const SEED_DATA = {"staff": [{"id": "19975967", "nombre": "Luis Alejandro Moreno Castillo", "pin": "5967", "cargo": "Propietario"}, {"id": "27893727", "nombre": "Robert Enrique Varela Leon", "pin": "3727", "cargo": "Adiestrador Canino"}, {"id": "29928645", "nombre": "Jesus Guerrero", "pin": "8645", "cargo": "Paseador Canino"}, {"id": "5639085", "nombre": "Miryam Márquez", "pin": "9085", "cargo": "Peluquera Canina"}, {"id": "33254209", "nombre": "Fiorella Valeria Baggieri Calderón", "pin": "4209", "cargo": "Cuidador Canino"}, {"id": "33254125", "nombre": "Cristofer José Ayala Morales", "pin": "4125", "cargo": "Cuidador Canino"}, {"id": "33367990", "nombre": "Brillit Carolina Niño Rodriguez", "pin": "7990", "cargo": "Cuidador Canino"}, {"id": "31800922", "nombre": "Camila Michelle Mora Colmenares", "pin": "0922", "cargo": "Cuidador Canino"}, {"id": "30352515", "nombre": "Luis Alfonso Morales Acosta", "pin": "2515", "cargo": "Cuidador Canino Nocturno"}, {"id": "32737128", "nombre": "Elizabeth Andreina Ceballos Varela", "pin": "7128", "cargo": "Cuidador Canino"}, {"id": "29734890", "nombre": "Ruth Esther Angarita Sanabria", "pin": "4890", "cargo": "Cuidador Canino"}, {"id": "32888528", "nombre": "Alexandra Sánchez", "pin": "8528", "cargo": "Cuidador Canino"}, {"id": "32611011", "nombre": "Kelvin Rojas", "pin": "1011", "cargo": "Cuidador Canino Nocturno"}, {"id": "32458427", "nombre": "Atahualpa Vargas", "pin": "8427", "cargo": "Cuidador Canino"}, {"id": "33368115", "nombre": "Mariana Delgado", "pin": "8115", "cargo": "Cuidador Canino"}, {"id": "32932731", "nombre": "Valeria Sánchez", "pin": "2731", "cargo": "Cuidador Canino"}, {"id": "33852003", "nombre": "Alejandro Orozco", "pin": "2003", "cargo": "Cuidador"}, {"id": "32793283", "nombre": "Jose Alejandro Morales Acosta", "pin": "3283", "cargo": "Transportista"}, {"id": "31432122", "nombre": "Mayton Yexied Suárez Rey", "pin": "2122", "cargo": "Cuidador Canino"}], "dogs": [{"evId": "113c9d63-b999-4ab0-89f7-c7c232310bc1", "petId": "2637e463-3350-4445-8bdf-a03e57cc4997", "nombre": "Rocco Delgado", "servicio": "Club Canino", "horaIni": "13:00", "horaFin": "17:00", "estado": "Programado", "estadoDetalle": "Programado", "hospHasta": "", "ubic": "", "comidas": [], "meds": [], "nota": "", "restMin": 0, "cuidadorId": "", "comidaServida": false, "medsDadas": [], "alerta80Enviada": false, "raza": "Cocker", "genero": "Macho", "edad": "1 año 11m", "propietario": "Ana Delgado", "propietarioTel": "584247493146", "muerde": "No", "amigos": "", "fotoUrl": "https://drive.google.com/thumbnail?id=1AyMEayGF_g0dfkbvHQDK1WelEsZ32vgt&sz=w300", "avatarBg": "#b91c1c", "notasGenerales": [{"cat": "Personalidad / Conducta", "texto": "Amoroso jugueton", "autor": "Ficha TWD", "fecha": "Base"}], "controlSalud": [], "pertenencias": [], "ubicPertenencias": ""}, {"evId": "36e260d8-6c20-49a3-9f95-8eddeffb0da5", "petId": "41c6a957", "nombre": "Apolo", "servicio": "Club Canino", "horaIni": "09:30", "horaFin": "13:00", "estado": "En ejecución", "estadoDetalle": "Activo", "hospHasta": "", "ubic": "", "comidas": [{"hora": "07:30", "detalle": "200gr de perrarina medio sobre de comida húmeda"}, {"hora": "19:30", "detalle": "200gr de perrarina medio sobre de comida húmeda"}], "meds": [{"hora": "09:00", "detalle": "Cefalexina1 capsula"}, {"hora": "08:00", "detalle": "1 cápsula omeprazol"}, {"hora": "20:30", "detalle": "Cefalexina"}], "nota": "", "restMin": 18, "cuidadorId": "33254209", "comidaServida": false, "medsDadas": [], "alerta80Enviada": false, "raza": "Golden Retriever", "genero": "Macho", "edad": "1 año 11m", "propietario": "Lizbeth Tovar", "propietarioTel": "+58 424-7176337", "muerde": "No", "amigos": "Hera, Nala, Zoe", "fotoUrl": "", "avatarBg": "#18181b", "notasGenerales": [{"cat": "Personalidad / Conducta", "texto": "Apolo es muy juguetón y noble pero tiene mucha energía, en los paseos suele halar mucho, y al momento de sacarlo del kennel también sale muy rápido.\nJuega mucho con las pelotas, le gusta correr y olfatea mucho", "autor": "Ficha TWD", "fecha": "Base"}], "controlSalud": [], "pertenencias": [], "ubicPertenencias": ""}, {"evId": "254db127-1199-4492-b857-4596c91d4a9f", "petId": "30", "nombre": "Paco Ulises", "servicio": "Club Canino", "horaIni": "14:00", "horaFin": "18:00", "estado": "Programado", "estadoDetalle": "Programado", "hospHasta": "", "ubic": "", "comidas": [], "meds": [], "nota": "", "restMin": 0, "cuidadorId": "", "comidaServida": false, "medsDadas": [], "alerta80Enviada": false, "raza": "Bulldog Francés", "genero": "Macho", "edad": "Sin fecha nac.", "propietario": "Ivan Moreno", "propietarioTel": "584147376282", "muerde": "No registrado", "amigos": "", "fotoUrl": "", "avatarBg": "#0f766e", "notasGenerales": [], "controlSalud": [], "pertenencias": [], "ubicPertenencias": ""}, {"evId": "5c47f8f4-a60e-4d6c-aedc-e33dd4ce7dc3", "petId": "9", "nombre": "Chiqui", "servicio": "Club Canino", "horaIni": "14:00", "horaFin": "18:00", "estado": "Programado", "estadoDetalle": "Programado", "hospHasta": "", "ubic": "A", "comidas": [{"hora": "12:30", "detalle": "Sobre de comida"}], "meds": [{"hora": "14:00", "detalle": "Colocar primero el spray en la patita izquierda trasera luego el ungüento con un isopo y por último el polvito madecasol"}], "nota": "", "restMin": 0, "cuidadorId": "", "comidaServida": false, "medsDadas": [], "alerta80Enviada": false, "raza": "Bulldog Francés", "genero": "Hembra", "edad": "Sin fecha nac.", "propietario": "Karina", "propietarioTel": "+584147446107", "muerde": "Tal Vez", "amigos": "", "fotoUrl": "", "avatarBg": "#1d4ed8", "notasGenerales": [{"cat": "Personalidad / Conducta", "texto": "Usualmente es muy tranquila se le puede alzar sin problema ponerle el lazo etc \n⚠️ Ha mordido a 3 cuidadores por razones parecidas \n•tocar sus juguetes cuando ella los tiene muy cerca \n• Le estaba dando mucho cariño y besos y se molestó y le mordió la nariz \n• intentar tocar su comida dentro del kenel\nTener cuidado con ella en estos aspectos\nSE PASEA CON PATA CUELLO, NUNCA QUE EL LAZO ESTE SOLO EN SU CUELLO", "autor": "Ficha TWD", "fecha": "Base"}], "controlSalud": [], "pertenencias": [], "ubicPertenencias": "A"}, {"evId": "abf02803-8f87-482b-a672-cab8984b824f", "petId": "fb49d54b", "nombre": "Rufus", "servicio": "Club Canino", "horaIni": "13:30", "horaFin": "17:30", "estado": "Programado", "estadoDetalle": "Programado", "hospHasta": "", "ubic": "C", "comidas": [], "meds": [], "nota": "", "restMin": 0, "cuidadorId": "", "comidaServida": false, "medsDadas": [], "alerta80Enviada": false, "raza": "Bobtail", "genero": "Macho", "edad": "2 años", "propietario": "Nancy", "propietarioTel": "+58 424-7651293", "muerde": "No", "amigos": "Lola", "fotoUrl": "", "avatarBg": "#7c2d12", "notasGenerales": [], "controlSalud": [], "pertenencias": [], "ubicPertenencias": "C"}, {"evId": "7d32959b-9336-4555-b23d-165ae7978858", "petId": "51fa7a07", "nombre": "Mia", "servicio": "Club Canino", "horaIni": "14:00", "horaFin": "18:00", "estado": "Programado", "estadoDetalle": "Programado", "hospHasta": "", "ubic": "", "comidas": [{"hora": "07:30", "detalle": "160 gr de pollo"}, {"hora": "19:30", "detalle": "160 gr de pollo"}], "meds": [], "nota": "", "restMin": 0, "cuidadorId": "", "comidaServida": false, "medsDadas": [], "alerta80Enviada": false, "raza": "Bulldog Francés", "genero": "Hembra", "edad": "Sin fecha nac.", "propietario": "Diana", "propietarioTel": "+58 412-9654532", "muerde": "No registrado", "amigos": "", "fotoUrl": "", "avatarBg": "#4c1d95", "notasGenerales": [], "controlSalud": [], "pertenencias": [], "ubicPertenencias": ""}, {"evId": "89149476-c749-4b7c-b977-ca901809264f", "petId": "a37e2fac", "nombre": "Kira", "servicio": "Club Canino", "horaIni": "14:00", "horaFin": "18:00", "estado": "Programado", "estadoDetalle": "Programado", "hospHasta": "", "ubic": "A", "comidas": [{"hora": "09:00", "detalle": "150gr de perrarina"}, {"hora": "16:00", "detalle": "150gr de perrarina"}], "meds": [], "nota": "", "restMin": 0, "cuidadorId": "", "comidaServida": false, "medsDadas": [], "alerta80Enviada": false, "raza": "Border Collie", "genero": "Hembra", "edad": "Sin fecha nac.", "propietario": "Nathy Bohorquez", "propietarioTel": "+58 414-7037407", "muerde": "No registrado", "amigos": "Blacky, Donald, Eva", "fotoUrl": "", "avatarBg": "#065f46", "notasGenerales": [], "controlSalud": [], "pertenencias": [], "ubicPertenencias": "A"}, {"evId": "9f618f4e-40e7-463d-bc75-52a3f5b2fc25", "petId": "0d027e4f", "nombre": "Enzo", "servicio": "Club Canino", "horaIni": "14:00", "horaFin": "18:00", "estado": "Programado", "estadoDetalle": "Programado", "hospHasta": "", "ubic": "", "comidas": [], "meds": [], "nota": "", "restMin": 0, "cuidadorId": "", "comidaServida": false, "medsDadas": [], "alerta80Enviada": false, "raza": "Golden Doodle", "genero": "Macho", "edad": "1 año 4m", "propietario": "Monica Amaya", "propietarioTel": "+58 414-7052969", "muerde": "No registrado", "amigos": "", "fotoUrl": "", "avatarBg": "#9a3412", "notasGenerales": [], "controlSalud": [], "pertenencias": [], "ubicPertenencias": ""}, {"evId": "efb2ca84-4ac2-4b73-8664-23703d1774fc", "petId": "eb430c7e", "nombre": "Toronto", "servicio": "Club Canino", "horaIni": "09:00", "horaFin": "18:00", "estado": "Programado", "estadoDetalle": "Programado", "hospHasta": "", "ubic": "", "comidas": [], "meds": [], "nota": "", "restMin": 0, "cuidadorId": "", "comidaServida": false, "medsDadas": [], "alerta80Enviada": false, "raza": "Pomerania", "genero": "Macho", "edad": "8 meses", "propietario": "Ambar Diaz", "propietarioTel": "+584247034854", "muerde": "No", "amigos": "Kyra Lulú", "fotoUrl": "", "avatarBg": "#b91c1c", "notasGenerales": [], "controlSalud": [], "pertenencias": [], "ubicPertenencias": ""}, {"evId": "79bf6990-3af5-4192-b5c6-d354acecf103", "petId": "50", "nombre": "Zoe", "servicio": "Club Canino", "horaIni": "09:23", "horaFin": "13:00", "estado": "En ejecución", "estadoDetalle": "Activo", "hospHasta": "", "ubic": "", "comidas": [], "meds": [], "nota": "", "restMin": 52, "cuidadorId": "33254209", "comidaServida": false, "medsDadas": [], "alerta80Enviada": false, "raza": "Husky Siberiano", "genero": "Hembra", "edad": "4 años 4m", "propietario": "Paola Ortega", "propietarioTel": "+58 424-7480658", "muerde": "No", "amigos": "", "fotoUrl": "", "avatarBg": "#18181b", "notasGenerales": [{"cat": "Personalidad / Conducta", "texto": "Es muy tranquila como cualquier Husky es algo ruidosa a veces Pero si porta bien \nNo sé tiene datos que haya intentado o mordido a alguien \nDe preferencia peinarla por la cantidad de pelo que tiene y le gusta que la consientan\n⚠️ Cuidado cuando se peina en la parte de atrás en cola piernas traseras etc si intenta alejarse o morder ya que no le gusta", "autor": "Ficha TWD", "fecha": "Base"}], "controlSalud": [{"fecha": "8/9/2026", "cat": "Desparasitación Interna", "detalle": "Total F", "prox": "8/12/2026"}], "pertenencias": [], "ubicPertenencias": ""}, {"evId": "4a051d72-a495-4174-a5ef-3dd3defeb950", "petId": "ba337ff1", "nombre": "Orión", "servicio": "Club Canino", "horaIni": "13:00", "horaFin": "17:00", "estado": "Programado", "estadoDetalle": "Programado", "hospHasta": "", "ubic": "A", "comidas": [{"hora": "12:30", "detalle": "Porción de perrarina"}, {"hora": "18:30", "detalle": "Porción de perrarina"}], "meds": [], "nota": "", "restMin": 0, "cuidadorId": "", "comidaServida": false, "medsDadas": [], "alerta80Enviada": false, "raza": "Border Collie", "genero": "Macho", "edad": "8 meses", "propietario": "Odomaira Rosales", "propietarioTel": "0414 7260236", "muerde": "Tal Vez", "amigos": "", "fotoUrl": "", "avatarBg": "#0f766e", "notasGenerales": [{"cat": "Personalidad / Conducta", "texto": "Es juguetón y cariñoso, tiene mucha energía", "autor": "Ficha TWD", "fecha": "Base"}], "controlSalud": [], "pertenencias": [], "ubicPertenencias": "A"}, {"evId": "55d06b65-054a-40c5-8185-4d3fba6026a6", "petId": "4eefde55-1b89-4549-980b-4fb64f509f9d", "nombre": "Firulais", "servicio": "Hospedaje", "horaIni": "07:05", "horaFin": "22:00", "estado": "En ejecución", "estadoDetalle": "En descanso", "hospHasta": "07/12/2026", "ubic": "Alfa", "comidas": [], "meds": [], "nota": "", "restMin": 71, "cuidadorId": "33254209", "comidaServida": false, "medsDadas": [], "alerta80Enviada": false, "raza": "Mestizo", "genero": "Macho", "edad": "7 años 5m", "propietario": "Eymar Sánchez", "propietarioTel": "+584247176792", "muerde": "No", "amigos": "", "fotoUrl": "https://drive.google.com/thumbnail?id=18Vf-x0RltHycAdBT7m2RkWJqU1zjt6eg&sz=w300", "avatarBg": "#1d4ed8", "notasGenerales": [{"cat": "Personalidad / Conducta", "texto": "Es un Perro tranquilo , ladra poco . Es algo reactivo con otras mascotas machos . Con las hembras no tiene problema . Odia los husky siberianos. No tiene juguetes preferidos y es poco dado a jugar con pelotas y juguetes en general . Es un perro rescatado de la calle , así que su naturaleza es a buscarla . Hay que tener cuidado pues no está acostumbrado a andar sin su pechera y correa . Es un amigo cariñoso y muy tímido de los ruidos fuertes , pólvoras y truenos lo asustan muchísimo . Está acostumbrado a caminar y comer mañana y final de la tarde .", "autor": "Ficha TWD", "fecha": "Base"}], "controlSalud": [], "pertenencias": ["Lazo / Pechera", "Plato de comida"], "ubicPertenencias": "Alfa"}, {"evId": "7d7ce8b5-7b18-42f6-a00e-4535d2799783", "petId": "02ea1a46", "nombre": "Donald", "servicio": "Hospedaje", "horaIni": "07:05", "horaFin": "12:00", "estado": "En ejecución", "estadoDetalle": "En descanso", "hospHasta": "02/12/2026", "ubic": "Alfa", "comidas": [{"hora": "08:00", "detalle": "60 gr de perrarina"}, {"hora": "00:00", "detalle": "60 gr de perrarina"}, {"hora": "20:00", "detalle": "60 gr de perrarina"}], "meds": [], "nota": "", "restMin": 35, "cuidadorId": "33254209", "comidaServida": false, "medsDadas": [], "alerta80Enviada": false, "raza": "Cocker Spaniel", "genero": "Macho", "edad": "Sin fecha nac.", "propietario": "Giovanna Cardenas", "propietarioTel": "+58 424-7518566", "muerde": "No registrado", "amigos": "", "fotoUrl": "", "avatarBg": "#7c2d12", "notasGenerales": [], "controlSalud": [], "pertenencias": ["Lazo / Pechera", "Plato de comida"], "ubicPertenencias": "Alfa"}, {"evId": "7d59acf6-05a4-4d6b-88b7-51ee4f625692", "petId": "2132e3a1-e754-48cc-ab28-4f04cf01c387", "nombre": "Kiko", "servicio": "Hospedaje", "horaIni": "07:05", "horaFin": "22:00", "estado": "En ejecución", "estadoDetalle": "En descanso", "hospHasta": "15/1/2027", "ubic": "Madera", "comidas": [{"hora": "12:00", "detalle": "Kiko puede comer entre las 12 p.m o 1 p.m dependiendo de cómo se le vea en la noche Al igual entre las 8:30 p.m o 9 p.m"}], "meds": [{"hora": "10:30", "detalle": "Seguir el tratamiento durante 30 días el recipe está ubicado en la cocina"}], "nota": "Kiko es un perro de 5 años posiblemente socialice con más fue lo que dijo la dueña que era un perro muy sociable le gust", "restMin": 10, "cuidadorId": "32458427", "comidaServida": false, "medsDadas": [], "alerta80Enviada": false, "raza": "Mestizo", "genero": "Macho", "edad": "3 años 2m", "propietario": "Maria Garcia", "propietarioTel": "+584141273848", "muerde": "No", "amigos": "", "fotoUrl": "https://drive.google.com/thumbnail?id=1xhSum90UhdWbVij1kqHgJ1hpxw2dHhfQ&sz=w300", "avatarBg": "#4c1d95", "notasGenerales": [{"cat": "Personalidad / Conducta", "texto": "El mejor perro del mundo", "autor": "Ficha TWD", "fecha": "Base"}, {"cat": "Nota Check-In", "texto": "Kiko es un perro de 5 años posiblemente socialice con más fue lo que dijo la dueña que era un perro muy sociable le gust", "autor": "Check-In", "fecha": "Reciente"}], "controlSalud": [], "pertenencias": ["Lazo / Pechera", "Plato de comida"], "ubicPertenencias": "Madera"}, {"evId": "452e9f35-693f-4c23-9526-2ea7c4ad065a", "petId": "ad94b589", "nombre": "Melman", "servicio": "Hospedaje", "horaIni": "07:39", "horaFin": "21:00", "estado": "En ejecución", "estadoDetalle": "En descanso", "hospHasta": "02/12/2026", "ubic": "@", "comidas": [{"hora": "00:00", "detalle": "120 gr de perrarina"}, {"hora": "18:30", "detalle": "120 gr de perrarina"}], "meds": [], "nota": "", "restMin": 62, "cuidadorId": "32458427", "comidaServida": false, "medsDadas": [], "alerta80Enviada": false, "raza": "Cocker Spaniel", "genero": "Macho", "edad": "2 años 4m", "propietario": "Cecilia Pollero", "propietarioTel": "+598 99 788 541", "muerde": "No registrado", "amigos": "", "fotoUrl": "", "avatarBg": "#065f46", "notasGenerales": [], "controlSalud": [], "pertenencias": ["Lazo / Pechera", "Plato de comida"], "ubicPertenencias": "@"}]};
-    const STAFF = SEED_DATA.staff;
-    let DOGS = SEED_DATA.dogs;
+    let STAFF = SEED_DATA.staff;
+    function getTodayKey() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+    const IS_LIVE_WEB = (window.location.protocol === "http:" || window.location.protocol === "https:");
+    const TODAY_DOGS_CACHE_KEY = "twd_dogs_cache_" + getTodayKey();
+    let isLoadingLive = false;
+    let DOGS = (() => {
+      if (!IS_LIVE_WEB) return SEED_DATA.dogs;
+      try {
+        const c = JSON.parse(localStorage.getItem(TODAY_DOGS_CACHE_KEY) || "null");
+        if (Array.isArray(c)) return c;
+      } catch (e) {}
+      isLoadingLive = true;
+      return [];
+    })();
 
     const TASA_COP_REF = 3490;
     const TASA_VES_REF = 1090;
 
     let currentUser = null;
     let currentNav = "turno";
-    let subFilter = "todos";
+    let subFilter = "activos";
     let xp = 0;
     let streak = 0;
 
@@ -1243,22 +1292,13 @@
     }
 
     // ==================== MODO OFFLINE (IndexedDB + CACHE + SW) ====================
-    const ONESIGNAL_APP_ID = ""; // Pega aqui tu App ID de OneSignal al publicar en HTTPS
+    const ONESIGNAL_APP_ID = "8e06ef61-1ddd-4729-9ade-1834965ef426";
     function initOneSignalPush(workerId) {
-      if (!ONESIGNAL_APP_ID || !workerId || !window.OneSignalDeferred) return;
-      window.OneSignalDeferred.push(async function(OneSignal) {
-        try {
-          await OneSignal.init({ appId: ONESIGNAL_APP_ID });
-          await OneSignal.login(String(workerId));
-          if (OneSignal.Notifications && !OneSignal.Notifications.permission) {
-            await OneSignal.Notifications.requestPermission();
-          }
-        } catch (e) {}
-      });
+      if (window.twdInitPush) window.twdInitPush(workerId, true);
     }
     const OFFLINE_DB_NAME = "twd_cuidadores_offline_v1";
     const OFFLINE_STORE = "pending_queue";
-    const DOGS_CACHE_KEY = "twd_dogs_cache_v1";
+    const DOGS_CACHE_KEY = TODAY_DOGS_CACHE_KEY;
     let offlineFlushing = false;
 
     function openOfflineDb() {
@@ -1409,7 +1449,13 @@
         const res = await fetch(API_URL + "?action=cuidadores_init");
         const data = await res.json();
         if (data && data.ok) {
+          if (Array.isArray(data.staff) && data.staff.length) STAFF = data.staff;
           if (data.workerStats) WORKER_STATS = data.workerStats;
+          if (data.disponibilidad && currentUser && data.disponibilidad[String(currentUser.id)]) {
+            Object.assign(DISP_MAP, data.disponibilidad[String(currentUser.id)]);
+            saveDispLocal();
+            if (currentNav === "disp") renderDispTab();
+          }
           if (data.attendanceToday && currentUser && data.attendanceToday[String(currentUser.id)]) {
             const att = data.attendanceToday[String(currentUser.id)];
             if (att.clockedIn) {
@@ -1423,7 +1469,8 @@
             }
           }
           if (data.petNameMap) Object.assign(PET_NAME_MAP, data.petNameMap);
-          if (Array.isArray(data.dogs) && data.dogs.length > 0) {
+          if (Array.isArray(data.dogs)) {
+            isLoadingLive = false;
             let m80Cache = {};
             try {
               const d0 = new Date();
@@ -1435,16 +1482,17 @@
             });
             try { localStorage.setItem(DOGS_CACHE_KEY, JSON.stringify(data.dogs)); } catch (e) {}
           }
+          isLoadingLive = false;
           if (currentUser) renderAll();
         }
-      } catch (e) {}
+      } catch (e) { isLoadingLive = false; if (currentUser) renderAll(); }
       flushOfflineQueue();
     }
 
     
       // Auto-login transparente desde Portal Único (index.html)
       try {
-        const pSess = JSON.parse(sessionStorage.getItem("twd_portal_session_v1") || "null");
+        const pSess = JSON.parse(sessionStorage.getItem("twd_portal_session_v1") || localStorage.getItem("twd_portal_remember_v1") || "null");
         if (pSess && pSess.id) {
           if (Array.isArray(pSess.roles) && pSess.roles.length > 1 && $("btnSwitchRole")) $("btnSwitchRole").classList.remove("hidden");
           loginAs({ id: pSess.id, nombre: pSess.nombre, pin: "" });
@@ -1521,6 +1569,21 @@
 
     $("btnCloseHist").addEventListener("click", () => $("modalDogHistory").classList.add("hidden"));
     document.addEventListener("click", (e) => {
+      const rb = e.target.closest(".reactivate-ev-btn");
+      if (rb) {
+        const evId = rb.dataset.reactivateEv;
+        const d = DOGS.find((x) => x.evId === evId);
+        if (!d) return;
+        const prevEst = d.estado;
+        const nextEst = prevEst === "Cancelado" ? "Programado" : "En ejecución";
+        if (!confirm(`¿Reactivar el evento de ${d.nombre} (volver a "${nextEst}")?`)) return;
+        d.estado = nextEst;
+        d.estadoDetalle = nextEst === "En ejecución" ? "En descanso" : "Programado";
+        renderAll();
+        postToApi({ action: "reactivar_evento", evId: d.evId, nuevoEstado: nextEst, workerId: currentUser ? currentUser.id : "" });
+        showToast(`↩️ ${d.nombre} reactivado (${nextEst})`);
+        return;
+      }
       const ob = e.target.closest(".open-hist-btn");
       if (ob) { openDogHistoryModal(ob.dataset.openHist); return; }
       const eb = e.target.closest(".edit-hist-btn");
@@ -1535,6 +1598,225 @@
         renderAll();
         postToApi({ action: "editar_notificacion", notifId: item.id, workerId: currentUser.id, nota: item.nota, petName: d.nombre });
         showToast("✏️ Nota actualizada");
+      }
+    });
+
+
+    // ==================== DISPONIBILIDAD SEMANAL / MENSUAL ====================
+    let DISP_MAP = {}; // { "YYYY-MM-DD": { m: bool, t: bool, c: bool, n: bool, nota: "" } }
+    let dispViewMode = "semana"; // "semana" | "mes"
+    let dispWeekOffset = 0; // 0 = esta semana, 1 = prox semana...
+    let dispMonthOffset = 0;
+    const DIAS_ES = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+    const MESES_ES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+
+    function toIsoDate(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+    function dispStorageKey() {
+      return currentUser ? `twd_disp_v1_${currentUser.id}` : "twd_disp_v1_tmp";
+    }
+    function loadDispLocal() {
+      try {
+        const raw = localStorage.getItem(dispStorageKey());
+        if (raw) DISP_MAP = Object.assign({}, JSON.parse(raw), DISP_MAP);
+      } catch (e) {}
+    }
+    function saveDispLocal() {
+      try { localStorage.setItem(dispStorageKey(), JSON.stringify(DISP_MAP)); } catch (e) {}
+    }
+    function getDispDates() {
+      const now = new Date();
+      now.setHours(0, 0, 0, 0);
+      const dates = [];
+      if (dispViewMode === "semana") {
+        const dow = now.getDay();
+        const diffToMon = dow === 0 ? -6 : (1 - dow);
+        const mon = new Date(now);
+        mon.setDate(now.getDate() + diffToMon + dispWeekOffset * 7);
+        for (let i = 0; i < 7; i++) {
+          const d = new Date(mon);
+          d.setDate(mon.getDate() + i);
+          dates.push(d);
+        }
+      } else {
+        const base = new Date(now.getFullYear(), now.getMonth() + dispMonthOffset, 1);
+        const y = base.getFullYear(), m = base.getMonth();
+        const lastDay = new Date(y, m + 1, 0).getDate();
+        for (let day = 1; day <= lastDay; day++) {
+          dates.push(new Date(y, m, day));
+        }
+      }
+      return dates;
+    }
+
+    function renderDispTab() {
+      loadDispLocal();
+      const wrap = $("tabViewDisp");
+      if (!wrap) return;
+      const dates = getDispDates();
+      const todayIso = toIsoDate(new Date());
+      const rangeLbl = dispViewMode === "semana"
+        ? `${dates[0].getDate()}/${dates[0].getMonth() + 1} – ${dates[6].getDate()}/${dates[6].getMonth() + 1}`
+        : `${MESES_ES[dates[0].getMonth()]} ${dates[0].getFullYear()}`;
+
+      let totalBloques = 0;
+      dates.forEach((d) => {
+        const rec = DISP_MAP[toIsoDate(d)] || {};
+        if (rec.m) totalBloques++;
+        if (rec.t) totalBloques++;
+        if (rec.c) totalBloques++;
+        if (rec.n) totalBloques++;
+      });
+
+      const cardsHtml = dates.map((d) => {
+        const iso = toIsoDate(d);
+        const isPast = iso < todayIso;
+        const rec = DISP_MAP[iso] || { m: false, t: false, c: false, n: false, nota: "" };
+        const dayLbl = `${DIAS_ES[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`;
+        const anyOn = rec.m || rec.t || rec.c || rec.n;
+        const btnCls = (on) => on
+          ? "bg-emerald-600 text-white border-emerald-600 font-extrabold shadow-xs"
+          : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 font-bold";
+        return `
+          <div class="bg-white dark:bg-zinc-900 rounded-2xl p-3 border ${anyOn ? "border-emerald-300 dark:border-emerald-800" : "border-zinc-200 dark:border-zinc-800"} ${isPast ? "opacity-55" : ""} space-y-2 shadow-xs">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-black text-zinc-900 dark:text-white">${dayLbl}</span>
+                ${iso === todayIso ? '<span class="text-[9px] font-black bg-red-100 text-red-700 px-1.5 py-0.5 rounded-md">HOY</span>' : ""}
+              </div>
+              <div class="flex items-center gap-1">
+                <button type="button" data-disp-all="${iso}" ${isPast ? "disabled" : ""} class="disp-all-btn text-[10px] font-extrabold px-2 py-0.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200">Todo día</button>
+                <button type="button" data-disp-clear="${iso}" ${isPast ? "disabled" : ""} class="disp-clear-btn text-[10px] font-bold px-2 py-0.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-400">Libre</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button type="button" data-disp-iso="${iso}" data-disp-slot="m" ${isPast ? "disabled" : ""} class="disp-slot-btn border rounded-xl py-2 px-1 text-[10px] transition ${btnCls(rec.m)}">🌅 7a–1p</button>
+              <button type="button" data-disp-iso="${iso}" data-disp-slot="t" ${isPast ? "disabled" : ""} class="disp-slot-btn border rounded-xl py-2 px-1 text-[10px] transition ${btnCls(rec.t)}">☀️ 1p–5p</button>
+              <button type="button" data-disp-iso="${iso}" data-disp-slot="c" ${isPast ? "disabled" : ""} class="disp-slot-btn border rounded-xl py-2 px-1 text-[10px] transition ${btnCls(rec.c)}">🌆 5p–9p</button>
+              <button type="button" data-disp-iso="${iso}" data-disp-slot="n" ${isPast ? "disabled" : ""} class="disp-slot-btn border rounded-xl py-2 px-1 text-[10px] transition ${btnCls(rec.n)}">🌙 Noct.</button>
+            </div>
+            <input type="text" data-disp-nota="${iso}" value="${(rec.nota || "").replace(/"/g, "&quot;")}" ${isPast ? "disabled" : ""} placeholder="Nota opcional (ej. solo desde las 9am)..." class="disp-nota-inp w-full bg-zinc-50 dark:bg-zinc-800/80 border border-zinc-200 dark:border-zinc-700 rounded-xl px-2.5 py-1.5 text-[11px] text-zinc-700 dark:text-zinc-200">
+          </div>
+        `;
+      }).join("");
+
+      wrap.innerHTML = `
+        <div class="bg-white dark:bg-zinc-900 rounded-3xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-black text-zinc-900 dark:text-white">📅 Mi Disponibilidad</h2>
+              <p class="text-[11px] text-zinc-500">Marca tus bloques disponibles para asignar turnos de forma justa</p>
+            </div>
+            <span class="shrink-0 text-[10px] font-black bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 px-2 py-1 rounded-xl">${totalBloques} bloques</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-1.5 bg-zinc-100 dark:bg-zinc-800 p-1 rounded-2xl">
+            <button type="button" id="btnDispModeSem" class="py-1.5 rounded-xl text-xs ${dispViewMode === "semana" ? "font-extrabold bg-white dark:bg-zinc-900 text-red-700 shadow-xs" : "font-bold text-zinc-500"}">Vista Semana</button>
+            <button type="button" id="btnDispModeMes" class="py-1.5 rounded-xl text-xs ${dispViewMode === "mes" ? "font-extrabold bg-white dark:bg-zinc-900 text-red-700 shadow-xs" : "font-bold text-zinc-500"}">Vista Mes</button>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 bg-zinc-50 dark:bg-zinc-800/70 rounded-2xl p-1.5 border border-zinc-200 dark:border-zinc-700">
+            <button type="button" id="btnDispPrev" class="w-8 h-8 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 font-black text-xs">◀</button>
+            <span class="text-xs font-black text-zinc-800 dark:text-zinc-100">${rangeLbl}</span>
+            <button type="button" id="btnDispNext" class="w-8 h-8 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 font-black text-xs">▶</button>
+          </div>
+
+          <div class="flex gap-2">
+            ${dispViewMode === "semana" ? '<button type="button" id="btnDispCopyMonth" class="flex-1 bg-zinc-900 dark:bg-zinc-700 text-white font-bold py-2 rounded-xl text-[11px]">📋 Repetir semana en todo el mes</button>' : ""}
+            <button type="button" id="btnDispSave" class="flex-1 bg-red-700 hover:bg-red-800 text-white font-extrabold py-2.5 rounded-xl text-xs shadow-sm">💾 Guardar disponibilidad</button>
+          </div>
+        </div>
+        <div class="space-y-2">${cardsHtml}</div>
+      `;
+    }
+
+    document.addEventListener("click", (e) => {
+      if (e.target.closest("#btnDispModeSem")) { dispViewMode = "semana"; renderDispTab(); return; }
+      if (e.target.closest("#btnDispModeMes")) { dispViewMode = "mes"; renderDispTab(); return; }
+      if (e.target.closest("#btnDispPrev")) {
+        if (dispViewMode === "semana") dispWeekOffset -= 1; else dispMonthOffset -= 1;
+        renderDispTab(); return;
+      }
+      if (e.target.closest("#btnDispNext")) {
+        if (dispViewMode === "semana") dispWeekOffset += 1; else dispMonthOffset += 1;
+        renderDispTab(); return;
+      }
+      const sb = e.target.closest(".disp-slot-btn");
+      if (sb) {
+        const iso = sb.dataset.dispIso, slot = sb.dataset.dispSlot;
+        if (!DISP_MAP[iso]) DISP_MAP[iso] = { m: false, t: false, c: false, n: false, nota: "" };
+        DISP_MAP[iso][slot] = !DISP_MAP[iso][slot];
+        saveDispLocal();
+        renderDispTab();
+        return;
+      }
+      const ab = e.target.closest(".disp-all-btn");
+      if (ab) {
+        const iso = ab.dataset.dispAll;
+        const cur = DISP_MAP[iso] || { nota: "" };
+        DISP_MAP[iso] = { m: true, t: true, c: true, n: !!cur.n, nota: cur.nota || "" };
+        saveDispLocal();
+        renderDispTab();
+        return;
+      }
+      const cb = e.target.closest(".disp-clear-btn");
+      if (cb) {
+        const iso = cb.dataset.dispClear;
+        DISP_MAP[iso] = { m: false, t: false, c: false, n: false, nota: "" };
+        saveDispLocal();
+        renderDispTab();
+        return;
+      }
+      if (e.target.closest("#btnDispCopyMonth")) {
+        const wkDates = getDispDates();
+        const patternByDow = {};
+        wkDates.forEach((d) => {
+          const r = DISP_MAP[toIsoDate(d)] || { m: false, t: false, c: false, n: false, nota: "" };
+          patternByDow[d.getDay()] = Object.assign({}, r);
+        });
+        const base = wkDates[0];
+        const y = base.getFullYear(), m = base.getMonth();
+        const lastDay = new Date(y, m + 1, 0).getDate();
+        const todayIso = toIsoDate(new Date());
+        for (let day = 1; day <= lastDay; day++) {
+          const d2 = new Date(y, m, day);
+          const iso2 = toIsoDate(d2);
+          if (iso2 < todayIso) continue;
+          if (patternByDow[d2.getDay()]) DISP_MAP[iso2] = Object.assign({}, patternByDow[d2.getDay()]);
+        }
+        saveDispLocal();
+        renderDispTab();
+        showToast("📋 Semana copiada a los días restantes del mes. Toca Guardar.");
+        return;
+      }
+      if (e.target.closest("#btnDispSave")) {
+        if (!currentUser) return;
+        saveDispLocal();
+        const dates = getDispDates();
+        const items = dates.map((d) => {
+          const iso = toIsoDate(d);
+          const r = DISP_MAP[iso] || { m: false, t: false, c: false, n: false, nota: "" };
+          return { fecha: iso, dia: DIAS_ES[d.getDay()], m: !!r.m, t: !!r.t, c: !!r.c, n: !!r.n, nota: r.nota || "" };
+        });
+        postToApi({
+          action: "guardar_disponibilidad",
+          workerId: currentUser.id,
+          workerName: currentUser.nombre,
+          items
+        });
+        showToast("✅ Disponibilidad guardada en TWD APP");
+        return;
+      }
+    });
+
+    document.addEventListener("change", (e) => {
+      const ni = e.target.closest(".disp-nota-inp");
+      if (ni) {
+        const iso = ni.dataset.dispNota;
+        if (!DISP_MAP[iso]) DISP_MAP[iso] = { m: false, t: false, c: false, n: false, nota: "" };
+        DISP_MAP[iso].nota = ni.value.trim();
+        saveDispLocal();
       }
     });
 
@@ -1803,7 +2085,13 @@
 
     function dogCardHtml(d) {
       const isActive = d.estado === "En ejecución";
-      const st = isActive ? restColorClass(d) : { cls: "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700", icon: "🕒", short: "Llegar" };
+      const st = isActive
+        ? restColorClass(d)
+        : (d.estado === "Completado"
+            ? { cls: "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800", icon: "✅", short: "Complet." }
+            : (d.estado === "Cancelado"
+                ? { cls: "bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800", icon: "❌", short: "Cancel." }
+                : { cls: "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700", icon: "🕒", short: "Llegar" }));
       const svcShort = d.hospHasta ? `🏨 Hasta ${d.hospHasta}` : (d.servicio === "Club Canino" ? "Club" : d.servicio);
       const ubicTxt = d.ubic ? ` · 📍${d.ubic}` : "";
       const esHospIntermedio = d.servicio === "Hospedaje" && d.hospHasta && !d.hospHasta.startsWith("02/12") && !d.hospHasta.startsWith("2/12");
@@ -1811,7 +2099,9 @@
       const closeTip = esHospIntermedio ? "Entra a Dormir / Entregado" : "Marcar Entregado";
 
       let controlsHtml = "";
-      if (!isActive) {
+      if (d.estado === "Completado" || d.estado === "Cancelado") {
+        controlsHtml = `<button type="button" data-reactivate-ev="${d.evId}" class="reactivate-ev-btn w-full bg-amber-500 hover:bg-amber-600 text-zinc-950 font-extrabold py-2 rounded-xl text-xs shadow-xs">↩️ Reactivar evento</button>`;
+      } else if (!isActive) {
         controlsHtml = `<button type="button" data-open-ci="${d.evId}" data-arrival="1" class="open-ci-btn w-full bg-zinc-900 dark:bg-red-700 hover:bg-zinc-800 text-white font-bold py-2 rounded-xl text-xs">✅ Marcar llegada y Check-In</button>`;
       } else {
         const inSess = isInActiveSession(d.evId);
@@ -1878,14 +2168,16 @@
     }
 
     function renderDecks() {
-      const liveDogs = DOGS.filter((d) => d.estado !== "Completado");
+      const liveDogs = DOGS.filter((d) => d.estado !== "Completado" && d.estado !== "Cancelado");
       const mine = liveDogs.filter((d) => d.cuidadorId === currentUser.id);
-      $("myDogsDeck").innerHTML = mine.length ? mine.map(dogCardHtml).join("") : '<div class="bg-white dark:bg-zinc-900 rounded-2xl p-6 text-center text-xs text-zinc-400 border border-zinc-200 dark:border-zinc-800">No tienes perros asignados. Ve a "Todos" para tomar uno.</div>';
-      let all = liveDogs;
+      const loadMsg = '<div class="bg-white dark:bg-zinc-900 rounded-2xl p-6 text-center text-xs font-bold text-zinc-500 border border-zinc-200 dark:border-zinc-800">⏳ Cargando perros de hoy...</div>';
+      $("myDogsDeck").innerHTML = mine.length ? mine.map(dogCardHtml).join("") : (isLoadingLive && !DOGS.length ? loadMsg : '<div class="bg-white dark:bg-zinc-900 rounded-2xl p-6 text-center text-xs text-zinc-400 border border-zinc-200 dark:border-zinc-800">No tienes perros asignados. Ve a "Todos" para tomar uno.</div>');
+      let all = DOGS;
       if (subFilter === "activos") all = liveDogs.filter((d) => d.estado === "En ejecución");
       else if (subFilter === "llegar") all = liveDogs.filter((d) => d.estado === "Programado");
       else if (subFilter === "completados") all = DOGS.filter((d) => d.estado === "Completado");
-      $("allDogsDeck").innerHTML = all.length ? all.map(dogCardHtml).join("") : '<div class="bg-white dark:bg-zinc-900 rounded-2xl p-6 text-center text-xs text-zinc-400 border border-zinc-200 dark:border-zinc-800">Sin perros en esta vista.</div>';
+      else if (subFilter === "cancelados") all = DOGS.filter((d) => d.estado === "Cancelado");
+      $("allDogsDeck").innerHTML = all.length ? all.map(dogCardHtml).join("") : (isLoadingLive && !DOGS.length ? loadMsg : '<div class="bg-white dark:bg-zinc-900 rounded-2xl p-6 text-center text-xs text-zinc-400 border border-zinc-200 dark:border-zinc-800">Sin perros en esta vista.</div>');
     }
 
     function renderAll() {
@@ -2184,11 +2476,17 @@
 
       $("ciIndProp").value = d.indicacionesPropietario || "";
       $("ciPertList").innerHTML = "";
-      (d.pertenencias || []).forEach((p) => addCiPertRow(p, false));
+      const validPerts = (d.pertenencias || []).filter((p) => String(p || "").trim());
+      if (validPerts.length) validPerts.forEach((p) => addCiPertRow(p, false));
+      else addCiPertRow("", false);
+
       $("ciComList").innerHTML = "";
-      (d.comidas || []).forEach((c) => addCiTimeRow("ciComList", c.hora, c.detalle, "Ej. 150g perrarina / snack"));
+      (d.comidas || []).filter((c) => c && (String(c.detalle || "").trim() || String(c.hora || "").trim()))
+        .forEach((c) => addCiTimeRow("ciComList", c.hora, c.detalle, "Ej. 150g perrarina / snack"));
+
       $("ciMedList").innerHTML = "";
-      (d.meds || []).forEach((m) => addCiTimeRow("ciMedList", m.hora, m.detalle, "Ej. Rapidox 1 pastilla"));
+      (d.meds || []).filter((m) => m && (String(m.detalle || "").trim() || String(m.hora || "").trim()))
+        .forEach((m) => addCiTimeRow("ciMedList", m.hora, m.detalle, "Ej. Rapidox 1 pastilla"));
       $("modalCheckIn").classList.remove("hidden");
     }
 
@@ -2560,7 +2858,10 @@
       $("tabViewMeds").classList.toggle("hidden", tab !== "meds");
       $("tabViewTodos").classList.toggle("hidden", tab !== "todos");
       $("tabViewReglamento").classList.toggle("hidden", tab !== "reglamento");
+      if ($("tabViewDisp")) $("tabViewDisp").classList.toggle("hidden", tab !== "disp");
       if (tab === "reglamento") renderReglamentoTab();
+      if (tab === "disp") renderDispTab();
+      window.scrollTo(0, 0);
       document.querySelectorAll(".nav-btn").forEach((b) => {
         const active = b.dataset.nav === tab;
         b.className = active
