@@ -379,6 +379,16 @@
   </div>
 
   <!-- MODAL REGISTRAR PAGO A TRABAJADOR -->
+  <div id="modalMovDetail" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white dark:bg-zinc-900 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-4 shadow-2xl space-y-3 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 id="movDetTitle" class="text-base font-black">💵 Detalle del Movimiento</h3>
+        <button id="btnCloseMovDet" type="button" class="text-zinc-400 hover:text-zinc-700 font-bold text-lg px-2">✕</button>
+      </div>
+      <div id="movDetBody" class="space-y-2.5 text-xs"></div>
+    </div>
+  </div>
+
   <div id="modalExpense" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-white dark:bg-zinc-900 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-4 shadow-2xl space-y-3 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
@@ -537,6 +547,7 @@
       cobros: { ico: "🧾", lbl: "Cobros" },
       caja: { ico: "🏦", lbl: "Caja" },
       graficas: { ico: "📈", lbl: "Gráficas" },
+      operacion: { ico: "📡", lbl: "Operación" },
       equipo: { ico: "🏆", lbl: "Equipo" }
     };
     let onlyPendFaltas = true;
@@ -930,14 +941,14 @@
       }).join("") || '<div class="text-xs text-zinc-400 text-center py-4 col-span-2">Sin movimientos registrados este mes.</div>';
 
       const movs = (DATA.movimientos || []).filter((m) => movFilter === "todos" || m.tipo === movFilter);
-      $("movsList").innerHTML = movs.map((m) => `
-        <div class="flex items-center justify-between gap-2 bg-zinc-50 dark:bg-zinc-800/60 rounded-xl px-3 py-2 text-xs">
+      $("movsList").innerHTML = movs.map((m, idx) => `
+        <button type="button" data-mov-id="${m.id || ""}" data-mov-idx="${idx}" class="mov-item-btn w-full text-left flex items-center justify-between gap-2 bg-zinc-50 dark:bg-zinc-800/60 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-xl px-3 py-2 text-xs transition-colors">
           <div class="min-w-0">
             <div class="font-bold truncate">${m.tipo === "Ingreso" ? "🟢" : "🔴"} ${m.quien}</div>
             <div class="text-[10px] text-zinc-500 truncate">${m.fecha} · ${m.nota || "Sin nota"}</div>
           </div>
           <div class="font-black shrink-0 ${m.tipo === "Ingreso" ? "text-emerald-600" : "text-red-600"}">${m.tipo === "Ingreso" ? "+" : "-"}${fmtUsd(m.usd)}</div>
-        </div>
+        </button>
       `).join("") || '<div class="text-xs text-zinc-400 text-center py-4">Sin movimientos en este filtro.</div>';
     }
 
@@ -1019,6 +1030,7 @@
         if (d && d.ok && d.data) {
           DATA = d.data;
           renderAll();
+          applyDeepLinkFromUrl();
           showToast("✅ Datos actualizados en vivo");
         }
       } catch (e) {} finally {
@@ -1045,6 +1057,63 @@
       if (mon === "COP") usd = m / (DATA.tasas.cop || 3490);
       else if (mon === "VES") usd = m / (DATA.tasas.ves || 1094);
       $("payEqUsd").textContent = `Equivalente: ${fmtUsd(usd)} USD`;
+    }
+
+    let _deepLinkHandled = false;
+    function openMovDetail(m) {
+      if (!m) return;
+      const isIng = m.tipo === "Ingreso";
+      $("movDetTitle").textContent = `${isIng ? "🟢 Ingreso" : "🔴 Egreso"} · ${isIng ? "+" : "-"}${fmtUsd(m.usd)}`;
+      const dets = Array.isArray(m.detalles) ? m.detalles : [];
+      const detHtml = dets.length ? dets.map((dt) => `
+        <div class="flex items-center justify-between bg-zinc-50 dark:bg-zinc-800 rounded-xl px-3 py-2">
+          <div>
+            <div class="font-bold">${dt.metodo} · ${dt.moneda}</div>
+            <div class="text-[10px] text-zinc-500">${Number(dt.monto || 0).toLocaleString("es-CO")} ${dt.moneda}${dt.tasa && dt.tasa !== 1 ? " (tasa " + dt.tasa + ")" : ""}</div>
+          </div>
+          <div class="font-black text-emerald-600">${fmtUsd(dt.usd)}</div>
+        </div>
+      `).join("") : '<div class="text-[11px] text-zinc-400">Sin desglose de método en Detalles Pagos.</div>';
+      $("movDetBody").innerHTML = `
+        <div class="bg-zinc-50 dark:bg-zinc-800/70 rounded-2xl p-3 space-y-1">
+          <div><span class="text-zinc-500">Cliente / Entidad:</span> <strong>${m.quien || "—"}</strong></div>
+          <div><span class="text-zinc-500">Fecha:</span> <strong>${m.fecha || "—"}</strong></div>
+          <div><span class="text-zinc-500">Equivalente:</span> <strong class="${isIng ? "text-emerald-600" : "text-red-600"}">${fmtUsd(m.usd)} USD</strong></div>
+          <div><span class="text-zinc-500">Concepto:</span> ${m.nota || "Sin nota"}</div>
+        </div>
+        <div class="space-y-1.5">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-zinc-500">Métodos de pago</div>
+          ${detHtml}
+        </div>`;
+      $("modalMovDetail").classList.remove("hidden");
+    }
+
+    function applyDeepLinkFromUrl() {
+      if (_deepLinkHandled) return;
+      const sp = new URLSearchParams(window.location.search || "");
+      const tab = sp.get("tab");
+      const txId = sp.get("txId");
+      if (tab && $("tab-" + tab)) switchTab(tab);
+      if (txId && Array.isArray(DATA.movimientos)) {
+        const found = DATA.movimientos.find((x) => String(x.id) === String(txId));
+        if (found) {
+          _deepLinkHandled = true;
+          openMovDetail(found);
+        }
+      } else if (tab) {
+        _deepLinkHandled = true;
+      }
+    }
+
+    if ($("btnCloseMovDet")) $("btnCloseMovDet").addEventListener("click", () => $("modalMovDetail").classList.add("hidden"));
+    if ($("movsList")) {
+      $("movsList").addEventListener("click", (e) => {
+        const btn = e.target.closest(".mov-item-btn");
+        if (!btn) return;
+        const movs = (DATA.movimientos || []).filter((m) => movFilter === "todos" || m.tipo === movFilter);
+        const m = movs[Number(btn.dataset.movIdx)];
+        if (m) openMovDetail(m);
+      });
     }
 
     function enterAdmin() {

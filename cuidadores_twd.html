@@ -2919,6 +2919,9 @@
       $("appScreen").classList.remove("hidden");
       loadInactivityCount();
       loadAttendanceState(staffObj.id);
+      const isOwnerUser = String(staffObj.id) === "19975967";
+      if ($("btnBackAdmin")) $("btnBackAdmin").classList.toggle("hidden", !isOwnerUser);
+      if ($("btnOpenAsistencia")) $("btnOpenAsistencia").classList.toggle("hidden", isOwnerUser);
       if (onWorkerBreak && $("workerBreakBanner")) $("workerBreakBanner").classList.remove("hidden");
       else if ($("workerBreakBanner")) $("workerBreakBanner").classList.add("hidden");
       initOneSignalPush(staffObj.id);
